@@ -1,0 +1,59 @@
+﻿mapa;clave;direccion_hex;paso_fuente_hex;n;escala;tipo;descripcion
+S8;ia;1143;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;ib;1145;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;ic;1147;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;ig;1149;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;in;114B;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;i_prom;115C;0;2;0.001;s32;Registro 3xxxx; dirección = registro - 30001
+S8;vab;122B;0;2;0.01;s32;Registro 3xxxx; dirección = registro - 30001
+S8;vbc;122D;0;2;0.01;s32;Registro 3xxxx; dirección = registro - 30001
+S8;vca;122F;0;2;0.01;s32;Registro 3xxxx; dirección = registro - 30001
+S8;v_prom_ll;123D;0;2;0.01;s32;Registro 3xxxx; dirección = registro - 30001
+S8;p_kw;1639;0;2;0.1;s32;Registro 3xxxx; dirección = registro - 30001
+S8;q_kvar;163B;0;2;0.1;s32;Registro 3xxxx; dirección = registro - 30001
+S8;s_kva;163D;0;2;0.1;s32;Registro 3xxxx; dirección = registro - 30001
+S8;fp;1651;0;1;0.01;s16;Registro 3xxxx; dirección = registro - 30001
+S8;contact_input;02BB;0;2;1;u32;Bit 0 = entrada de contacto 1
+UR6;ia;1800;40;2;1;f32;Corriente, A (RMS)
+UR6;ib;1802;40;2;1;f32;Corriente, A (RMS)
+UR6;ic;1804;40;2;1;f32;Corriente, A (RMS)
+UR6;in;1806;40;2;1;f32;Corriente, A (RMS)
+UR6;ig;1814;40;2;1;f32;Corriente, A (RMS)
+UR6;vab;1A0F;40;2;1;f32;Tensión, V (RMS)
+UR6;vbc;1A11;40;2;1;f32;Tensión, V (RMS)
+UR6;vca;1A13;40;2;1;f32;Tensión, V (RMS)
+UR6;p_kw;1C00;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR6;q_kvar;1C08;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR6;s_kva;1C10;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR6;fp;1C18;20;1;0.001;s16;Factor de potencia (formato F013)
+UR6;contact_input;2D00;1;1;1;u16;Un registro por entrada: dirección = 2D00 + (n-1); n = ci_52a / ci_52b
+UR8;ia;4F60;3D;2;1;f32;Corriente, A (RMS)
+UR8;ib;4F62;3D;2;1;f32;Corriente, A (RMS)
+UR8;ic;4F64;3D;2;1;f32;Corriente, A (RMS)
+UR8;in;4F66;3D;2;1;f32;Corriente, A (RMS)
+UR8;ig;4F74;3D;2;1;f32;Corriente, A (RMS)
+UR8;vab;170F;40;2;1;f32;Tensión, V (RMS)
+UR8;vbc;1711;40;2;1;f32;Tensión, V (RMS)
+UR8;vca;1713;40;2;1;f32;Tensión, V (RMS)
+UR8;p_kw;1B00;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR8;q_kvar;1B08;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR8;s_kva;1B10;20;2;0.001;f32;Potencia en W/var/VA x 0,001 = kW/kvar/kVA
+UR8;fp;1B18;20;1;0.001;s16;Factor de potencia (formato F013)
+UR8;contact_input;2D00;1;1;1;u16;Un registro por entrada: dirección = 2D00 + (n-1); n = ci_52a / ci_52b
+745;ia;0280;10;1;1;u16;Corriente de fase A del devanado, A (F78/F79 sin escala: TC primario entre 200 y 2000 A). Fuente 1 = W1 (0280), fuente 2 = W2 (0290)
+745;ib;0282;10;1;1;u16;Corriente de fase B del devanado, A (F78/F79)
+745;ic;0284;10;1;1;u16;Corriente de fase C del devanado, A (F78/F79)
+745;in;0286;10;1;1;u16;Corriente de neutro del devanado, A (F78/F79)
+745;contact_input;0204;0;1;1;s16;Logic input status (F49): bit 0 = entrada logica 1 (1 = cerrada). Direccion sin desplazamiento
+S7;ia;0300;0;1;1;u16;Corriente de fase A, A (F1). SR 750/760: funciones 03h y 04h identicas (solo lectura)
+S7;ib;0301;0;1;1;u16;Corriente de fase B, A (F1)
+S7;ic;0302;0;1;1;u16;Corriente de fase C, A (F1)
+S7;ig;0304;0;1;1;u16;Corriente de tierra, A (F1)
+S7;in;030F;0;1;1;u16;Corriente de neutro, A (F1)
+S7;i_prom;030C;0;1;1;u16;Corriente promedio, A (F1)
+S7;vab;0308;0;1;10;u16;Tension A-B RMS en kV con 2 decimales (F3): x10 = V
+S7;vbc;0309;0;1;10;u16;Tension B-C RMS en kV con 2 decimales (F3): x10 = V
+S7;vca;030A;0;1;10;u16;Tension C-A RMS en kV con 2 decimales (F3): x10 = V
+S7;v_prom_ll;030D;0;1;10;u16;Tension de linea promedio en kV con 2 decimales (F3): x10 = V
+S7;fp;0313;0;1;0.01;s16;Factor de potencia trifasico (con signo, 2 decimales)
+S7;contact_input;0241;1;1;1;u16;Estado de entrada logica (Logic Input State): un registro por entrada; direccion = 0241 + (n-1); n = ci_52a / ci_52b. 1 = On

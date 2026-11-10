@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- © 2026 SIRO Móviles. Todos los derechos reservados. Diseño y desarrollo: Manuel Aguilar Jara y Cristóbal Navea Valdes. Prohibida su reproducción o distribución sin autorización escrita de sus titulares. -->
+<html lang="es" data-theme="g100">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#161616">
+<meta name="author" content="Manuel Aguilar Jara; Cristóbal Navea Valdes">
+<meta name="copyright" content="© 2026 SIRO Móviles. Todos los derechos reservados.">
+<title>Subestaciones Móviles · Demostración</title>
+<link rel="stylesheet" href="../01_Programa/web/styles.css">
+<script>(function(){try{var t=localStorage.getItem("siro_tema");if(t==="dia"||t==="white")document.documentElement.setAttribute("data-theme","white");}catch(e){}})();</script>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="shell">
+  <div class="name">SIRO<span>Móviles</span></div>
+  <div class="sep"></div>
+  <button class="hbtn" id="refreshH" type="button" aria-label="Actualizar lecturas" title="Leer ahora tensiones y corrientes de todos los relés (solo lectura)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 5.7 7.9l-1.4-.5A4.5 4.5 0 1 1 8 3.5V6l4-3-4-3z"/></svg><span class="lb" id="refreshlb">Actualizar lecturas</span></button>
+  <button class="hbtn" id="rep" type="button" aria-label="Reporte PDF" title="Abrir el reporte para imprimir o guardar como PDF"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1h8v3H4zM2 5h12v6h-2V9H4v2H2zm2 5h8v5H4z"/></svg><span class="lb">Reporte PDF</span></button>
+  <button class="hbtn" id="kio" type="button" aria-pressed="false" aria-label="Modo pantalla"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v1.5H2.5V6H1zm9 0h5v5h-1.5V2.5H10zM1 10h1.5v3.5H6V15H1zm12.5 0H15v5h-5v-1.5h3.5z"/></svg><span class="lb" id="kiolb">Modo pantalla</span></button>
+  <button class="hbtn" id="mant" type="button" aria-pressed="false" aria-label="Modo mantenimiento" title="Desactiva las alarmas y avisos mientras se hacen maniobras (se apaga solo a las 4 h)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.6 3.4l-2.3 2.3-2-.5-.5-2 2.3-2.3A4.2 4.2 0 0 0 6.9 6.1L1.4 11.6a1.9 1.9 0 0 0 2.7 2.7l5.5-5.5a4.2 4.2 0 0 0 5-5.4z"/></svg><span class="lb">Modo mantenimiento</span></button>
+  <button class="hbtn" id="tema" type="button" aria-label="Cambiar tema"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z"/></svg><span class="lb" id="temalb">Tema: oscuro</span></button>
+</header>
+
+<div class="kbar" id="kbar">
+  <div class="kt">SIRO<span> Móviles</span></div>
+  <div class="ks"><span id="kst" role="status" aria-live="polite">—</span><button class="btn danger sm" type="button" id="kack" style="display:none">Reconocer todas</button></div>
+  <div class="kc" id="kclock">--:--:--</div>
+  <button class="btn sec sm" type="button" id="kexit">Salir (Esc)</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<main class="page" id="contenido" tabindex="-1">
+  <div class="pagehead">
+    <h1>Subestaciones móviles</h1>
+    <div class="meta">
+      <span class="tag gray" id="live"><span class="dot" style="background:var(--text3);margin-right:6px;width:6px;height:6px"></span>Conectando…</span>
+      <span>Última lectura <b class="num" id="ult">—</b></span>
+      <span>Próxima <b class="num" id="prox">—</b></span>
+    </div>
+  </div>
+
+  <div class="notif err" id="banner" role="alert" style="display:none"></div>
+  <div class="notif mant" id="mantbar" role="status" style="display:none"></div>
+  <div class="notif" id="demo" role="note" style="display:none"></div>
+
+  <section class="kpis" aria-label="Resumen">
+    <div class="kpi"><span class="lbl">Móviles con comunicación</span><span class="val num" id="kcom">—</span><div class="dots" id="dcom"></div></div>
+    <div class="kpi"><span class="lbl">Energizadas en 23 kV</span><span class="val num" id="k23">—</span><div class="dots" id="d23"></div></div>
+    <div class="kpi"><span class="lbl">Energizadas en 6,9 kV</span><span class="val num" id="k69">—</span><div class="dots" id="d69"></div></div>
+    <div class="kpi" id="kalbox"><span class="lbl">Alarmas activas</span><span class="val num" id="kal">—</span><div class="dots" id="dal"></div></div>
+  </section>
+
+  <section class="sec" aria-label="Estado de las subestaciones">
+    <div class="sechead">
+      <div><h2>Estado de las subestaciones móviles</h2><span class="help">Seleccione una móvil para ver sus gráficos. «Unifilar» gira la tarjeta.</span></div>
+      <div class="tools">
+        <div class="fld"><label for="fTarj">Mostrar</label><select id="fTarj"><option value="todas">Todas</option><option value="energ">Energizadas</option><option value="alarma">Con alarma</option><option value="sincom">Sin comunicación</option></select></div>
+        <label class="chk"><input type="checkbox" id="chkAl" checked>Alarmas primero</label>
+      </div>
+    </div>
+    <div class="legend" style="margin-bottom:16px"><span><i class="f"></i>Energizada / cerrado</span><span><i class="o"></i>Sin tensión / abierto</span><span><i class="n"></i>Sin comunicación</span><span><i class="p"></i>Pendiente de integrar</span></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="sec x" aria-label="Registro de maniobras">
+    <div class="sechead">
+      <div><h2>Registro de maniobras</h2><span class="help" id="evsub">Últimas 5 maniobras visibles; desplace para ver las anteriores (hasta 7 días). Consulta cada 3 s.</span></div>
+      <div class="tools">
+        <div class="fld"><label for="fMov">Móvil</label><select id="fMov"></select></div>
+        <div class="fld"><label for="fAcc">Cambio</label><select id="fAcc"><option value="">Todos los cambios</option><option value="ABIERTO">Aperturas</option><option value="CERRADO">Cierres</option></select></div>
+        <button class="btn tert" type="button" id="csvev">Exportar CSV<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8l2.5-2.5 1 1L8 12 3.75 7.5l1-1 2.5 2.5zM2 13h12v1.5H2z"/></svg></button>
+      </div>
+    </div>
+    <div class="tablewrap h5" id="eventos" tabindex="0" role="region" aria-label="Registro de maniobras"></div>
+  </section>
+
+  <section class="sec x" aria-label="Historial de alarmas">
+    <div class="sechead">
+      <div><h2>Historial de alarmas</h2><span class="help">Cada vez que un interruptor sale de su posición normal: inicio, reconocimiento, normalización y duración (hasta 7 días).</span></div>
+      <div class="tools">
+        <div class="fld"><label for="fAl">Estado</label><select id="fAl"><option value="">Todas</option><option value="Activa">Activas</option><option value="Reconocida">Reconocidas</option><option value="Normalizada">Normalizadas</option></select></div>
+        <button class="btn tert" type="button" id="csval">Exportar CSV<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8l2.5-2.5 1 1L8 12 3.75 7.5l1-1 2.5 2.5zM2 13h12v1.5H2z"/></svg></button>
+      </div>
+    </div>
+    <div class="tablewrap h5" id="alarmas" tabindex="0" role="region" aria-label="Historial de alarmas"></div>
+  </section>
+
+  <section class="sec x" aria-label="Gráficos">
+    <div class="sechead">
+      <div><h2 id="ctitle">Gráficos</h2><span class="help">Pase el cursor para ver los valores. Arrastre sobre el gráfico para acercar una zona; Ctrl + rueda también acerca; doble clic restablece.</span></div>
+      <div class="chart-opts"><label class="chk"><input type="checkbox" id="chkMk" checked>Maniobras</label><label class="chk"><input type="checkbox" id="chkLim">Límites ±5 %</label></div>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="Móvil de los gráficos"></div>
+    <div class="zbar" id="zbar">
+      <button class="btn tert sm" type="button" id="zin" title="Acercar">Acercar +</button>
+      <button class="btn tert sm" type="button" id="zout" title="Alejar">Alejar −</button>
+      <button class="btn tert sm" type="button" id="zl" title="Desplazar a la izquierda">&#9664; Antes</button>
+      <button class="btn tert sm" type="button" id="zr" title="Desplazar a la derecha">Después &#9654;</button>
+      <button class="btn ghost sm" type="button" id="zrst">Restablecer zoom</button>
+      <span class="zlab" id="zlab"></span>
+    </div>
+    <div class="cmpbar" id="cmpbar" style="display:none"></div>
+    <div class="charts" id="charts"></div>
+    <div class="range">
+      <div class="fld"><label for="fd">Desde</label><input class="inp" type="datetime-local" id="fd" name="desde" autocomplete="off"></div>
+      <div class="fld"><label for="fh">Hasta</label><input class="inp" type="datetime-local" id="fh" name="hasta" autocomplete="off"></div>
+      <button class="btn" type="button" id="rgo">Ver rango</button>
+      <button class="btn tert" type="button" id="r24">Últimas 24 h</button>
+      <button class="btn ghost" type="button" id="csvg">Exportar CSV<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8l2.5-2.5 1 1L8 12 3.75 7.5l1-1 2.5 2.5zM2 13h12v1.5H2z"/></svg></button>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-row">
+      <p class="foot-copy">&copy; 2026 SIRO Móviles. Todos los derechos reservados.</p>
+      <p class="foot-dev">Diseño y desarrollo: <b>Manuel Aguilar Jara</b> &middot; <b>Cristóbal Navea Valdes</b></p>
+      <p class="foot-ver" id="footver"></p>
+      <button type="button" class="foot-btn" id="legalbtn" aria-expanded="false" aria-controls="legaltxt">Aviso legal</button>
+    </div>
+    <p class="foot-legal" id="legaltxt" hidden>Este software, su diseño, interfaz, código fuente y documentación son obra protegida por la Ley N.º 17.336 sobre Propiedad Intelectual (Chile) y los tratados internacionales aplicables. Queda prohibida su reproducción, distribución, modificación, ingeniería inversa o comunicación pública, total o parcial, sin autorización escrita de sus titulares. Uso restringido a personal autorizado de Bbosch S.A. y Minera Los Pelambres. GE, Multilin y EnerVista son marcas de sus respectivos propietarios y se mencionan solo para identificar equipos; no implican afiliación ni patrocinio. IBM, IBM Plex y Carbon son marcas de sus respectivos propietarios; esta maqueta solo usa el sistema de diseño de código abierto Carbon y la tipografía IBM Plex (licencia SIL OFL 1.1) y no implica afiliación ni patrocinio. La información mostrada es referencial y de apoyo a la operación: no reemplaza al sistema SCADA ni a los procedimientos de operación vigentes, y se entrega &laquo;tal cual&raquo;, sin garantía de disponibilidad ni exactitud; los titulares no responden por decisiones tomadas a partir de ella.</p>
+  </div>
+</footer>
+
+<script src="demo_data.js"></script>
+<script src="demo_sala12.js"></script>
+<script src="../01_Programa/web/app.js"></script>
+</body>
+</html>

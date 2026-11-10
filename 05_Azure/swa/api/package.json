@@ -1,0 +1,14 @@
+{
+  "name": "siro-moviles-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API de SIRO Moviles en Azure Static Web Apps: recibe los datos desde la red OT (solo salida) y los sirve al dashboard.",
+  "main": "src/functions/*.js",
+  "scripts": {
+    "test": "node --test test/handlers.test.js"
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.2.0",
+    "@azure/functions": "^4.5.1"
+  }
+}

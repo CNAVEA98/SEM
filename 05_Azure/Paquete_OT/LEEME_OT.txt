@@ -1,0 +1,30 @@
+SIRO MOVILES - PAQUETE PARA EL PC DE LA RED OT (sistema virtual)   -   Exportador v1.3
+
+Que hace: deja el estado de las subestaciones en UN archivo (lento.json) dentro de una carpeta de OneDrive del PC del trabajo
+(en esta sesion se ve como la unidad Z:). Se reescribe solo si hay cambios o como maximo cada 5 minutos, porque OneDrive
+no alcanza a sincronizar un archivo que cambia cada minuto. Desde ahi OneDrive lo lleva a la nube y un flujo de
+Power Automate lo envia a Azure.
+Solo consulta la API local del lector (localhost:8080). No se conecta a los reles ni abre puertos.
+Las direcciones IP se reemplazan por un codigo irreversible antes de salir.
+
+Instalacion (una vez)
+1. Con el lector ya instalado en  C:\Users\c.navea\Desktop\Turno B\SEM  copie:
+     Exportar_Azure.ps1  ->  C:\Users\c.navea\Desktop\Turno B\SEM\sistema\
+     Exportar_Azure.bat  ->  C:\Users\c.navea\Desktop\Turno B\SEM\      (junto a Iniciar_SIRO_Moviles.bat)
+   Se copian desde el Explorador, carpeta:
+     Z:\OneDrive - Grupo Minero Antofagasta Minerals\Proyectos CNV-MAJ\SEM\05_Automatizacion\Paquete_OT
+   Reemplazar los archivos anteriores. Si queda un rapido.json viejo en la carpeta Salida, borrelo.
+2. Compruebe que existe la carpeta de salida y que se puede escribir en ella
+   (cree y borre un archivo de texto cualquiera):
+     Z:\OneDrive - Grupo Minero Antofagasta Minerals\Proyectos CNV-MAJ\SEM\05_Automatizacion\Salida
+
+Uso diario
+1. Iniciar el lector (Iniciar_SIRO_Moviles.bat).
+2. Iniciar Exportar_Azure.bat. Debe decir "v1.3", luego "lento.json actualizado" y en verde "Destino OK".
+3. Dejar las dos ventanas abiertas. Si la sesion de Horizon se cierra, ambas se detienen.
+
+Si la unidad Z: tuviera otra letra en alguna sesion, editar la ruta que sigue a -Destino en Exportar_Azure.bat.
+
+Comprobar
+- En la carpeta Salida aparece lento.json y se actualiza cada 5 minutos aproximadamente.
+- Una copia local queda en C:\Users\c.navea\Desktop\Turno B\SEM\salida_azure\ (no copiar esta carpeta a ninguna parte: contiene una clave local).

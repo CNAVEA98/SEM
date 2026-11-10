@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- © 2026 SIRO Móviles. Todos los derechos reservados. Diseño y desarrollo: Manuel Aguilar Jara y Cristóbal Navea Valdes. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Manuel Aguilar Jara; Cristóbal Navea Valdes">
+<title>Reporte SIRO SEMS (demostración)</title>
+<link rel="stylesheet" href="../01_Programa/web/reporte.css">
+</head>
+<body>
+<div class="noprint barra">
+  <div class="barra-t"><b>Reporte SIRO SEMS</b><span>Seleccione el período y las móviles. Luego use «Guardar como PDF».</span></div>
+  <div class="barra-c">
+    <label>Desde <input type="datetime-local" id="fd"></label>
+    <label>Hasta <input type="datetime-local" id="fh"></label>
+    <button type="button" class="b sec" id="p12">12 h</button><button type="button" class="b sec" id="p24">24 h</button><button type="button" class="b sec" id="p7">7 días</button>
+  </div>
+  <div class="barra-c" id="mvs"></div>
+  <div class="barra-c">
+    <label>Código <input type="text" id="cod" value="RP-SIRO-SEMS" maxlength="24" size="14"></label>
+    <label>Revisión <input type="text" id="rev" value="0" maxlength="4" size="3"></label>
+    <label>Área emisora <input type="text" id="area" value="Operación de Subestaciones Móviles" maxlength="60" size="34"></label>
+    <button type="button" class="b" id="btnGen">Generar reporte</button>
+    <button type="button" class="b pdf" id="btnPdf">Guardar como PDF</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="nota">En la ventana de impresión elija «Guardar como PDF» y desactive «Encabezados y pies de página» si aparecen.</div>
+</div>
+<div id="doc" class="doc"></div>
+<script src="demo_data.js"></script>
+<script src="../01_Programa/web/reporte_img.js"></script>
+<script src="../01_Programa/web/reporte.js"></script>
+</body>
+</html>
