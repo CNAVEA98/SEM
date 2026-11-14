@@ -1,0 +1,18 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Herramientas locales
+.claude/.cc-writes/
+.claude/settings.local.json
+.impeccable/
+
+# Copias comprimidas del programa (se arman al llevarlo a la sala)
+*.zip
+
+# Diagnosticos generados por el lector
+01_Programa/datos/diagnosticos/
+
+# Azure (archivado)
+node_modules/

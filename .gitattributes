@@ -1,2 +1,20 @@
-# Auto detect text files and perform LF normalization
+# Texto normalizado en el repositorio (LF); al sacar los archivos, segun el tipo:
 * text=auto
+
+# Windows (PowerShell 5.1 y cmd) exige CRLF: se entregan asi aunque se trabaje en macOS
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.csv text eol=crlf
+
+# Binarios
+*.pdf  binary
+*.xlsx binary
+*.docx binary
+*.ico  binary
+*.zip  binary
+*.CID  binary
+*.cid  binary
+*.urs  binary
+*.760  binary
+*.745  binary

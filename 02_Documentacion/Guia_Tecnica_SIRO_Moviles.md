@@ -2,7 +2,7 @@
 
 ## 1. Arquitectura
 
-Estructura de carpetas: `01_Programa\` (`Iniciar_SIRO_Moviles.bat`, `config\`, `datos\`, `sistema\`, `web\`), `02_Documentacion\` y `03_Demo\`. Para operar solo se usa `Iniciar_SIRO_Moviles.bat`.
+Estructura de carpetas: `01_Programa\` (`Iniciar_SIRO_Moviles.bat`, `config\`, `datos\`, `sistema\`, `web\`), `02_Documentacion\` (esta guía, `CAMBIOS.md`, pendientes, `Ajustes_Reles\`, `Manuales_Comunicacion\`, `Planillas\`), `03_Demo\` y `90_Archivo\` (Azure y prototipos, fuera de desarrollo). Para operar solo se usa `Iniciar_SIRO_Moviles.bat`; a la sala solo se lleva `01_Programa\`.
 
 - **Programa lector** (`SIRO_Moviles.ps1`, PowerShell 5.1): consulta los relés por Modbus TCP (puerto 502, función 04, lectura de registros de entrada) y sirve el dashboard mediante `HttpListener` en `localhost`.
 - **Lectura completa** cada `-Cada` minutos (por defecto 15): tensiones, corrientes, potencias y factor de potencia. Se guarda en `datos\lecturas_moviles_AAAA-MM.csv`.

@@ -22,14 +22,16 @@ al comienzo de `web\app.js`. La versión del **lector** es `$Version` en `sistem
 | 7.1 | 17-10-2026 | 7.0 | **Modo mantenimiento:** botón junto a «Modo pantalla»; desactiva alarmas y avisos hasta 4 h (estados y bitácora siguen). **Alimentador 52-10** ahora alimenta SEM 2, SEM 5 y SEM 6; con la barra sin tensión caen todas las móviles y el aviso dice «Barra de 23 kV sin tensión». **Gráficos:** corregido el cursor desplazado tras salir del modo pantalla. **Azure:** modo solo lectura, etiqueta con la edad real del dato y carga manual; pie de página con versión y fecha. | `web\app.js`, `web\index.html`, `web\styles.css`, `config\BD_Moviles.csv` |
 | 7.0 | 16-10-2026 | 7.0 | Rediseño IBM Carbon, modo pantalla 4×2, botón «Actualizar lecturas», zoom y comparación en gráficos, tensión entre fases, Sala 12 (topología, pérdida de suministro), mapas S7 (750/760) y UR8 (L90), filtro de falsas aperturas. | Programa completo (`01_Programa`) |
 
-## Componentes de Azure (fuera de `01_Programa`)
+## Componentes de Azure (en pausa, archivados en `90_Archivo\Azure`)
+
+Desde el 14-11-2026 no se desarrolla la versión en la nube. Estado al momento de pausarla:
 
 | Componente | Estado | Dónde |
 |---|---|---|
 | Web y API en Azure Static Web Apps | Publicados el 17-10-2026 (commit `061acc3`) | Repositorio `CNAVEA98/SIRO_SEMS`, rama `main` |
-| Exportador de la sala | **v1.3 (17-10-2026):** ya no escribe `rapido.json` (opción `-SinRapido`, usada por el `.bat`): un solo `lento.json` con los estados, reescrito solo si hay cambios o cada 5 min, porque OneDrive no sincroniza un archivo que cambia cada minuto. v1.2: `lento.json` lleva también una instantánea de los estados (si `rapido.json` tarda, el dashboard sigue coherente) y se reescribe como máximo cada 5 min; la API ignora un estado más viejo que el que ya tiene. v1.1: avisa si la carpeta de destino no está disponible y confirma «Destino OK»; ya no dice «actualizado» cuando no reescribe. v1.0: escribe cada 60 s en `Salida` de OneDrive, últimas 3 h de lecturas | `05_Azure\Paquete_OT\` |
-| Subidor del ASUS (respaldo) | v1.0 (17-10-2026) | `05_Azure\ot\Subir_Azure.ps1` |
-| Flujo de Power Automate | En preparación | `05_Azure\Flujo_PowerAutomate.md` |
+| Exportador de la sala | **v1.3 (17-10-2026):** ya no escribe `rapido.json` (opción `-SinRapido`, usada por el `.bat`): un solo `lento.json` con los estados, reescrito solo si hay cambios o cada 5 min, porque OneDrive no sincroniza un archivo que cambia cada minuto. v1.2: `lento.json` lleva también una instantánea de los estados (si `rapido.json` tarda, el dashboard sigue coherente) y se reescribe como máximo cada 5 min; la API ignora un estado más viejo que el que ya tiene. v1.1: avisa si la carpeta de destino no está disponible y confirma «Destino OK»; ya no dice «actualizado» cuando no reescribe. v1.0: escribe cada 60 s en `Salida` de OneDrive, últimas 3 h de lecturas | `90_Archivo\Azure\Paquete_OT\` |
+| Subidor del ASUS (respaldo) | v1.0 (17-10-2026) | `90_Archivo\Azure\ot\Subir_Azure.ps1` |
+| Flujo de Power Automate | En preparación; quedó con error 400 «json invalido» | `90_Archivo\Azure\Flujo_PowerAutomate.md` |
 
 ## Qué copiar a la sala según el cambio
 
@@ -38,4 +40,4 @@ al comienzo de `web\app.js`. La versión del **lector** es `$Version` en `sistem
 | La web (`app.js`, `index.html`, `styles.css`) | Esos archivos a `...\SEM\web\` y recargar con Ctrl+F5 |
 | La base de datos (`BD_Moviles.csv`) | A `...\SEM\config\` y reiniciar el lector |
 | El lector (`SIRO_Moviles.ps1`) | A `...\SEM\sistema\` y reiniciar el lector |
-| El exportador | `Exportar_Azure.ps1` a `...\SEM\sistema\` y `Exportar_Azure.bat` a `...\SEM\`; reiniciar el exportador |
+| El exportador (solo si se retoma Azure) | `Exportar_Azure.ps1` a `...\SEM\sistema\` y `Exportar_Azure.bat` a `...\SEM\`; reiniciar el exportador |
