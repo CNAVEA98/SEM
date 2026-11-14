@@ -116,7 +116,8 @@ Se aplicó a mano (la skill no está instalada): `aria-label` en botones de íco
 - `SIRO_Moviles.ps1` en ASCII con CRLF (PowerShell 5.1); la BD y los mapas en UTF-8 con BOM y CRLF.
 - Un commit por cambio, sin reescribir `app.js` completo. No incluir IPs ni datos reales en documentos.
 - **Versionado:** en cada cambio de la web subir `WEB_VERSION` y `WEB_FECHA` (inicio de `app.js`, se ve en el pie de página) y anotarlo en `02_Documentacion\CAMBIOS.md`.
-- Si algo del diseño discrepa, gana el sistema Carbon.
+- Desde la web v8.0 (14-11-2026) el diseño sigue la identidad de Minera Los Pelambres (tokens al inicio de `web\styles.css`), no IBM Carbon. La semántica de colores de estado no cambió.
+- Una móvil sin comunicación debe seguir siendo seleccionable en los gráficos (sirve para ver a qué hora se cortó la energía).
 
 ## 8. Prompt sugerido para el otro chat
 

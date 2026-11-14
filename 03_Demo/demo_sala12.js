@@ -2,7 +2,8 @@
  * SIRO Móviles · Demostración de la Sala 12 (se carga después de demo_data.js).
  * Agrega a la API simulada: la Sala 12 (2 incoming L90, acoplador, alimentadores 52-06, 52-09 y 52-10),
  * la lectura manual (POST /api/leer) y el reconocimiento de alarmas (POST /api/reconocer), y un panel para
- * abrir y cerrar interruptores de la Sala 12 y ver cómo reaccionan la topología y la SEM 7.
+ * abrir y cerrar interruptores de la Sala 12 y ver cómo reaccionan la topología y la SEM 7, y la simulación de un
+ * corte de energía en una móvil sin respaldo (sus relés se apagan y dejan de responder).
  * Valores de ejemplo: no hay lectura de relés ni IPs reales. (c) 2026 SIRO Móviles.
  */
 (function () {
@@ -57,6 +58,28 @@ function estadosSala() {
     return ["Sala 12", q, est[q], desde[q] ? fs(new Date(desde[q])) : fs(new Date(ahora0 - 3 * 86400000)), ab ? "1" : "0", fs(new Date()), "1", ""].join(";");
   });
 }
+/* ---- corte de energia en una movil sin respaldo: sus reles dejan de responder desde t0 (hasta t1, si ya volvio) ---- */
+var cortes = [];
+function enCorte(mv, t) { return cortes.some(function (c) { return c.m === mv && t > c.t0 && (c.t1 == null || t < c.t1); }); }
+function histCorte(t) {
+  if (!cortes.length) return t;
+  return t.split("\n").map(function (l, i) {
+    if (!i || l.length < 20) return l;
+    var c = l.split(";"), d = fd(c[0]);
+    if (!d || !enCorte(c[1], d.getTime())) return l;
+    return c.slice(0, 6).concat(["SIN COMUNICACION: sin respuesta (tiempo agotado)"]).concat(c.slice(7).map(function () { return ""; })).join(";");
+  }).join("\n");
+}
+function estadosCorte(t) {
+  var now = new Date().getTime();
+  return t.split("\n").map(function (l, i) {
+    if (!i) return l;
+    var c = l.split(";"), k = cortes.filter(function (x) { return x.m === c[0] && x.t1 == null && now > x.t0; })[0];
+    if (!k) return l;
+    c[5] = fs(new Date(k.t0)); c[6] = "0";   // ultima consulta con respuesta = instante del corte
+    return c.join(";");
+  }).join("\n");
+}
 D.get = function (url, cb) {
   var p = url.split("?")[0];
   if (p === "/api/leer") { cb(null, "{}"); return; }
@@ -66,9 +89,9 @@ D.get = function (url, cb) {
     else if (p === "/api/historial") {
       var d = qs(url, "desde"), h = qs(url, "hasta"), mv = qs(url, "movil"), dd, hh;
       if (d && h) { dd = fd(d + ":00").getTime(); hh = fd(h + ":59").getTime(); } else { hh = new Date().getTime(); dd = hh - 86400000; }
-      t = t + "\n" + histSala(dd, hh, mv).join("\n");
+      t = histCorte(t) + "\n" + histSala(dd, hh, mv).join("\n");
     }
-    else if (p === "/api/estados") t = t + "\n" + estadosSala().join("\n");
+    else if (p === "/api/estados") t = estadosCorte(t) + "\n" + estadosSala().join("\n");
     else if (p === "/api/eventos") t = t + (eventos.length ? "\n" : "") + eventos.map(function (e) { return [fs(new Date(e.t)), "Sala 12", e.q, e.de, e.a].join(";"); }).join("\n");
     else if (p === "/api/reconocimientos") t = t + (acks.length ? "\n" : "") + acks.join("\n");
     else if (p === "/api/estado") {
@@ -89,7 +112,7 @@ function panel() {
   if (!document.querySelector("main.page")) return;   // páginas sin dashboard (reporte)
   var box = document.createElement("section");
   box.className = "sec x sim noprint";
-  box.innerHTML = '<div class="sechead"><div><h2>Simulador de pruebas · Sala 12</h2><span class="help">Solo en la demostración. Abre o cierra un interruptor de la Sala 12 para ver la topología, la alarma, el registro y la reacción de la SEM 7. El acoplador no tiene relé y no se simula.</span></div></div><div class="simbar" id="simbar"></div>';
+  box.innerHTML = '<div class="sechead"><div><h2>Simulador de pruebas</h2><span class="help">Solo en la demostración. Abre o cierra un interruptor de la Sala 12 para ver la topología, la alarma, el registro y la reacción de la SEM 7 (el acoplador no tiene relé y no se simula). Los botones morados simulan un corte de energía en una móvil sin respaldo: sus relés se apagan, la tarjeta queda «sin comunicación» y el gráfico muestra a qué hora se perdieron los datos.</span></div></div><div class="simbar" id="simbar"></div><div class="simbar" id="simcorte"></div>';
   var pg = document.querySelector("main.page"); pg.appendChild(box);
   function pintar() {
     document.getElementById("simbar").innerHTML = Q.map(function (q) {
@@ -107,6 +130,25 @@ function panel() {
     });
     pintar();
   });
+  var CORTES = [
+    {id: "a", txt: "SEM 7: corte de energía ahora", m: "SEM 7", d0: 0, d1: null},
+    {id: "b", txt: "SEM 7: corte hace 2 h (continúa)", m: "SEM 7", d0: 2 * 3600000 + 4 * 60000 + 37000, d1: null},
+    {id: "c", txt: "SEM 5: corte de 4 h a 1 h atrás (ya volvió)", m: "SEM 5", d0: 4 * 3600000 + 7 * 60000, d1: 3600000 + 5 * 60000}
+  ];
+  function pintarCorte() {
+    document.getElementById("simcorte").innerHTML = CORTES.map(function (c) {
+      var on = cortes.some(function (x) { return x.id === c.id; });
+      return '<button type="button" class="btn sec sm' + (on ? " corte" : "") + '" data-corte="' + c.id + '">' + c.txt + (on ? " · quitar" : "") + '</button>';
+    }).join("");
+  }
+  document.getElementById("simcorte").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-corte]"); if (!b) return;
+    var id = b.getAttribute("data-corte"), c = CORTES.filter(function (x) { return x.id === id; })[0], now = new Date().getTime();
+    if (cortes.some(function (x) { return x.id === id; })) cortes = cortes.filter(function (x) { return x.id !== id; });
+    else { cortes = cortes.filter(function (x) { return x.m !== c.m; }); cortes.push({id: id, m: c.m, t0: now - c.d0, t1: c.d1 == null ? null : now - c.d1}); }
+    pintarCorte();
+  });
+  pintarCorte();
   pintar();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", panel); else panel();
