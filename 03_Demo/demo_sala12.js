@@ -112,7 +112,7 @@ function panel() {
   if (!document.querySelector("main.page")) return;   // páginas sin dashboard (reporte)
   var box = document.createElement("section");
   box.className = "sec x sim noprint";
-  box.innerHTML = '<div class="sechead"><div><h2>Simulador de pruebas</h2><span class="help">Solo en la demostración. Abre o cierra un interruptor de la Sala 12 para ver la topología, la alarma, el registro y la reacción de la SEM 7 (el acoplador no tiene relé y no se simula). Los botones morados simulan un corte de energía en una móvil sin respaldo: sus relés se apagan, la tarjeta queda «sin comunicación» y el gráfico muestra a qué hora se perdieron los datos.</span></div></div><div class="simbar" id="simbar"></div><div class="simbar" id="simcorte"></div>';
+  box.innerHTML = '<div class="sechead"><div><h2>Simulador de pruebas</h2><span class="help">Solo en la demostración. Abre o cierra un interruptor de la Sala 12 para ver la topología, la alarma, el registro y la reacción de la SEM 7 (el acoplador no tiene relé y no se simula). Los botones de abajo simulan un corte de energía en una móvil sin respaldo: sus relés se apagan, la tarjeta queda «sin comunicación» y el gráfico muestra a qué hora se perdieron los datos.</span></div></div><div class="simbar" id="simbar"></div><div class="simbar" id="simcorte"></div>';
   var pg = document.querySelector("main.page"); pg.appendChild(box);
   function pintar() {
     document.getElementById("simbar").innerHTML = Q.map(function (q) {

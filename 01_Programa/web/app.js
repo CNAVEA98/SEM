@@ -18,7 +18,7 @@ var REFRESCO_MS = 5000;
 var UMBRAL_I = 2;          // A: corriente que se considera real (si hay mas con el 52 abierto se advierte)
 var SALA_ID = "Sala 12";
 /* Version de la web (pie de pagina). Subir WEB_VERSION y WEB_FECHA en CADA cambio de la web y anotarlo en 02_Documentacion\CAMBIOS.md. */
-var WEB_VERSION = "8.2", WEB_FECHA = "14-11-2026";
+var WEB_VERSION = "9.1", WEB_FECHA = "14-11-2026";
 var SALA_INC = ["52-03","52-05"], SALA_FD = ["52-06","52-09","52-10"];
 var DEMO = !!window.SIRO_DEMO, fallosSeg = 0, caida = false;
 var selected = null, cmp = false, volt = {}, acks = {}, kioskOn = false;
@@ -73,13 +73,15 @@ function el(id){return document.getElementById(id);}
 function tag(kind,txt,sm){return '<span class="tag '+kind+(sm?" sm":"")+'">'+txt+'</span>';}
 function haceTxt(ms){var s=Math.max(0,Math.round(ms/1000));if(s<90)return s+" s";var mi=Math.round(s/60);if(mi<90)return mi+" min";return Math.round(mi/60)+" h";}
 function durTxt(ms){var s=Math.max(0,Math.round(ms/1000));if(s<90)return s+" s";var m=Math.round(s/60);if(m<90)return m+" min";var h=Math.floor(m/60),mm=m%60;if(h<48)return h+" h"+(mm?" "+mm+" min":"");var d=Math.floor(h/24);return d+" d "+(h%24)+" h";}
-function etqDe(r){return (r&&(r.etiqueta||r.interruptor))||"";}
+function nomKv(s){return String(s||"").replace(/(\d)[.,](\d)\s*[kK][vV](?![a-zA-Z])/g,"$1,$2 kV").replace(/(\d)\s*[kK][vV](?![a-zA-Z])/g,"$1 kV");}   // "6.9 Kv" o "6,9KV" de la BD se muestran "6,9 kV"
+function etqDe(r){return nomKv((r&&(r.etiqueta||r.interruptor))||"");}
 function fechaSrv(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes());}
 function numId(m){return parseInt(String(m.id).replace(/\D+/g,""),10)||0;}
 var IC_ERR='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.25 4h1.5v5h-1.5zm0 6.25h1.5v1.5h-1.5z"/></svg>';
 var IC_INFO='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM7.25 4h1.5v1.5h-1.5zm0 3h1.5v5h-1.5z"/></svg>';
 var IC_COM='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l11 11"/><path d="M2.6 7.2a7.6 7.6 0 0 1 2.6-1.7M8 4.6a7.6 7.6 0 0 1 5.4 2.6M5.1 9.9a4.1 4.1 0 0 1 2-1.1"/></g><circle cx="8" cy="12.6" r="1.3"/></svg>';
 var IC_GRAF='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2v12h12"/><path d="M4.5 10.5l3-3.5 2.5 2L13.5 4"/></g></svg>';
+var IC_OK='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 11.6 2.7 8l1.1-1.1 2.5 2.5 5.9-5.9 1.1 1.1z"/></svg>';
 var IC_FLIP='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 5.7 7.9l-1.4-.5A4.5 4.5 0 1 1 8 3.5V6l4-3-4-3z"/></svg>';
 var toastT=null;
 function toast(txt,err){var t=el("toast");t.textContent=txt;t.className="toast show"+(err?" err":"");clearTimeout(toastT);toastT=setTimeout(function(){t.className="toast";},4500);}
@@ -92,7 +94,7 @@ function construir(){
     if(!r.movil)return;
     if(!byId[r.movil]){byId[r.movil]={id:r.movil,parron:r.parron||"Por definir",estado:(r.estado||"").toLowerCase().trim(),reles:[]};moviles.push(byId[r.movil]);}
     var med=(r.medicion||"VI").toUpperCase();
-    datos.etq[r.movil+"|"+r.interruptor]=r.etiqueta||r.interruptor;
+    datos.etq[r.movil+"|"+r.interruptor]=nomKv(r.etiqueta||r.interruptor);
     byId[r.movil].reles.push({interruptor:r.interruptor,etiqueta:r.etiqueta||r.interruptor,tapKv:r.tap_kv,tapPos:r.tap_pos,nivel:r.nivel,modelo:r.modelo,ip:r.ip,kvRef:num(r.kv_ref)||23,
       normal:(r.normal||"CERRADO").toUpperCase(),mideV:med.indexOf("V")>=0,mideI:med.indexOf("I")>=0,mapa:r.mapa||"",alimenta:r.alimenta||"",activo:(r.estado||"").toLowerCase().trim()==="activo"});
   });
@@ -205,13 +207,14 @@ function construirSala(m){
 function claveAlarma(m,r){return m.id+"|"+r.interruptor+"|"+(r.fast?r.fast.desde:"");}
 /* Modo mantenimiento: desactiva los avisos y alarmas mientras se hacen maniobras. Los estados, el unifilar y la bitacora
    de maniobras siguen igual (la lectura de los reles no cambia). Se apaga solo a las 4 h para no dejarlo olvidado. */
-var MANT_MAX=4*3600000,mant=0,mantT=null;
-function mantOn(){return mant>0&&ahoraMs()-mant<MANT_MAX;}
-function mantSet(on){
-  mant=on?ahoraMs():0;
-  try{if(on)localStorage.setItem("siro_mant",String(mant));else localStorage.removeItem("siro_mant");}catch(e){}
+var MANT_MAX=4*3600000,mant=0,mantT=null,mantDur=MANT_MAX;
+function mantOn(){return mant>0&&ahoraMs()-mant<mantDur;}
+function mantSet(on,dur){
+  mant=on?ahoraMs():0;mantDur=on?Math.min(dur||MANT_MAX,MANT_MAX):MANT_MAX;
+  try{if(on){localStorage.setItem("siro_mant",String(mant));localStorage.setItem("siro_mant_dur",String(mantDur));}else{localStorage.removeItem("siro_mant");localStorage.removeItem("siro_mant_dur");}}catch(e){}
 }
-(function(){var v=0;try{v=+localStorage.getItem("siro_mant");}catch(e){}if(v&&ahoraMs()-v<MANT_MAX)mant=v;})();
+(function(){var v=0,d=0;try{v=+localStorage.getItem("siro_mant");d=+localStorage.getItem("siro_mant_dur");}catch(e){}mantDur=d>0?Math.min(d,MANT_MAX):MANT_MAX;if(v&&ahoraMs()-v<mantDur)mant=v;})();
+function mantResta(){var r=mantOn()?Math.max(0,mantDur-(ahoraMs()-mant)):0,h=Math.floor(r/3600000),mi=Math.ceil((r%3600000)/60000);if(mi===60){h++;mi=0;}return (h?h+" h ":"")+mi+" min";}
 function alertasSinAck(m){if(mantOn())return [];return (m.alertas||[]).filter(function(r){return !acks[claveAlarma(m,r)];});}
 function sinAckDe(m,r){return !mantOn()&&!!r&&r.alerta&&!acks[claveAlarma(m,r)];}
 function perdSinAck(m){return !mantOn()&&!!m.perdida&&m.perdida.sinAck;}
@@ -227,7 +230,36 @@ function post(url,cuerpo,cb){
   x.onreadystatechange=function(){if(x.readyState===4)cb(x.status,x.responseText);};
   x.send(cuerpo);
 }
+/* Dialogo de confirmacion (acciones que no se pueden deshacer). El primer boton es el seguro y recibe el foco. */
+var dlgPrev=null;
+function dialogo(o){
+  cerrarDlg();dlgPrev=document.activeElement;
+  var d=document.createElement("div");d.className="dlg";d.id="dlg";
+  d.innerHTML='<div class="dlg-in" role="alertdialog" aria-modal="true" aria-labelledby="dlgt" aria-describedby="dlgx"><h3 id="dlgt">'+esc(o.tit)+'</h3><p id="dlgx">'+o.txt+'</p>'+
+    (o.items&&o.items.length?'<ul>'+o.items.map(function(i){return '<li>'+esc(i)+'</li>';}).join("")+'</ul>':'')+
+    '<div class="dlg-b">'+o.botones.map(function(b,i){return '<button type="button" class="btn '+(b.cls||"")+'" data-dv="'+i+'">'+esc(b.t)+'</button>';}).join("")+'</div></div>';
+  document.body.appendChild(d);
+  d.addEventListener("click",function(e){
+    if(e.target===d){cerrarDlg();return;}
+    var b=e.target.closest?e.target.closest("[data-dv]"):null;if(!b)return;
+    var v=o.botones[+b.getAttribute("data-dv")].v;cerrarDlg();if(v!=null&&o.cb)o.cb(v);
+  });
+  var f=d.querySelector('[data-dv="0"]');if(f)f.focus();
+}
+function cerrarDlg(){var d=el("dlg");if(!d)return;d.parentNode.removeChild(d);if(dlgPrev&&dlgPrev.focus){try{dlgPrev.focus();}catch(e){}}dlgPrev=null;}
+function descAlarma(m,r){return (m.id===SALA_ID?"Sala 12":m.id)+" · "+etqDe(r)+" "+(r.est||"").toLowerCase()+(r.desde?" desde "+hhmm(r.desde):"");}
 function reconocer(clave){
+  var lista=[];
+  todosItems().forEach(function(m){alertasSinAck(m).forEach(function(r){
+    var k=claveAlarma(m,r);if((clave==="*")||(clave===k)||(clave==="SALA"&&m.id===SALA_ID))lista.push(descAlarma(m,r));
+  });});
+  if(!lista.length)return;
+  dialogo({tit:lista.length===1?"¿Reconocer la alarma?":"¿Reconocer "+lista.length+" alarmas?",
+    txt:"Queda registrado como reconocida por «Sala de control». La alarma sigue visible en la tarjeta como reconocida hasta que el interruptor vuelva a su posición normal.",
+    items:lista,botones:[{t:"Cancelar",v:null,cls:"sec"},{t:lista.length===1?"Reconocer":"Reconocer "+lista.length,v:1,cls:"danger"}],
+    cb:function(){reconocerYa(clave);}});
+}
+function reconocerYa(clave){
   var por="Sala de control",pendientes=[],ahora=new Date(),hora=ddmm(ahora)+" "+hhmmss(ahora);
   todosItems().forEach(function(m){(m.alertas||[]).forEach(function(r){
     var k=claveAlarma(m,r),propia=(clave==="*")||(clave===k)||(clave==="SALA"&&m.id===SALA_ID);
@@ -259,7 +291,7 @@ function setTema(t,anim){
   var de=document.documentElement;
   if(anim){de.classList.add("tema-anim");clearTimeout(temaT);temaT=setTimeout(function(){de.classList.remove("tema-anim");},450);}
   de.setAttribute("data-theme",t);
-  el("temalb").textContent=t==="white"?"Tema claro":"Tema oscuro";
+  el("temalb").textContent=t==="white"?"Tema oscuro":"Tema claro";el("tema").setAttribute("aria-label",t==="white"?"Cambiar al tema oscuro":"Cambiar al tema claro");
   el("tema").setAttribute("title",t==="white"?"Cambiar al tema oscuro (sala de control)":"Cambiar al tema claro");
   try{localStorage.setItem("siro_tema_v8",t==="white"?"dia":"noche");}catch(e){}
 }
@@ -303,7 +335,7 @@ setInterval(function(){el("kclock").textContent=hhmmss(new Date());},1000);
 el("kclock").textContent=hhmmss(new Date());
 
 /* ====================== Tarjetas ====================== */
-function chip(on){return on===true?tag("yellow","Energizada"):(on===false?tag("gray","Sin tensión"):tag("dash","Sin datos"));}
+function chip(on){return on===true?tag("on","Energizada"):(on===false?tag("gray","Sin tensión"):tag("dash","Sin datos"));}
 function relesTxt(m){
   var mods={},vistos={};m.reles.forEach(function(r,i){var k=r.ip?(r.ip+"|"+r.modelo):("#"+i);if(vistos[k])return;vistos[k]=1;mods[r.modelo]=(mods[r.modelo]||0)+1;});
   return Object.keys(mods).map(function(k){return (mods[k]>1?mods[k]+"× ":"")+k;}).join(" · ");
@@ -319,6 +351,14 @@ function notaAlerta(m,r){
   var nom=r.interruptor==="52-00"?"Interruptor":(r.interruptor==="52-01"?"General 6,9 kV":"Alimentador");
   var cu="desde "+cuando(r.desde)+(r.desde?" (hace "+haceTxt(ahoraMs()-r.desde.getTime())+")":"");
   return '<div class="note err">'+IC_ERR+'<div class="nt"><b>'+nom+' '+esc(etqDe(r))+' '+esc((r.est||"").toLowerCase())+'</b><span>'+cu+(r.normal!=="CERRADO"?" · normal: "+esc(r.normal.toLowerCase()):"")+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(m,r))+'">Reconocer</button></div>';
+}
+/* Alarma reconocida que sigue activa: queda a la vista (neutra) hasta que el interruptor vuelve a su posicion normal */
+function notasAck(m){
+  if(mantOn())return "";
+  return (m.alertas||[]).filter(function(r){return !!acks[claveAlarma(m,r)];}).map(function(r){
+    var a=acks[claveAlarma(m,r)];
+    return '<div class="note ack">'+IC_OK+'<div class="nt"><span><b>'+esc(etqDe(r))+' '+esc((r.est||"").toLowerCase())+'</b> · reconocida '+esc(a.hora||"")+'</span></div></div>';
+  }).join("");
 }
 /* Franja superior de la tarjeta: el estado se lee de lejos sin leer etiquetas */
 function estCls(m){
@@ -351,6 +391,7 @@ function spark(series,bandas,t0,t1,W,H,minSpan){
     var b1=b.vigente?t1:b.t1;if(b1<t0||b.t0>t1)return;
     var x0=X(Math.max(b.t0,t0)),x1=Math.max(X(Math.min(b1,t1)),x0+1.5);
     o+='<rect class="'+(b.tipo==="sc"?"sb":"sn")+'" x="'+x0.toFixed(1)+'" y="0" width="'+(x1-x0).toFixed(1)+'" height="'+H+'"/>';
+    if(b.tipo==="sc")o+='<rect class="sbb" x="'+x0.toFixed(1)+'" y="'+(H-3)+'" width="'+(x1-x0).toFixed(1)+'" height="3"/>';
   });
   series.forEach(function(s){
     var d="",prev=null;
@@ -363,7 +404,7 @@ function ptsV(d){return d.v69[0].length?{pts:d.v69[0],t:"6,9 kV"}:{pts:(d.medido
 function sparkDe(m){
   var d=serieDe(m),w=ventQ(),v=ptsV(d);
   if(!v.pts.length&&!d.bandas.length)return "";
-  return '<div class="spkw" title="Tensión '+v.t+' (VAB) · últimas 24 h. La zona morada es un período sin comunicación."><span>'+v.t+' · 24 h</span>'+spark([{pts:v.pts,c:1}],d.bandas,w.t0,w.t1,300,30,0.25)+'</div>';
+  return '<div class="spkw" title="Tensión '+v.t+' (VAB) · últimas 24 h. La zona ámbar es un período sin comunicación."><span>'+v.t+' · 24 h'+(d.bandas.some(function(b){return b.tipo==="sc"&&(b.vigente?w.t1:b.t1)>=w.t0;})?' · <i class="sbk"></i>sin com.':'')+'</span>'+spark([{pts:v.pts,c:1}],d.bandas,w.t0,w.t1,300,30,0.25)+'</div>';
 }
 function notaSinCom(m){
   var u=m.ultCom;
@@ -373,15 +414,15 @@ function tarjeta(m){
   var sel=m.id===selected;
   var head='<div class="se-head"><div class="hl"><b>'+esc(m.id)+'</b><span class="pm">'+esc(m.parron)+(m.main&&m.tapPos?' · TAP '+esc(m.tapPos):'')+'</span></div><div class="hr">'+
     '<button type="button" class="btn ghost sm" data-graf="'+esc(m.id)+'" title="Ver los gráficos de '+esc(m.id)+'" aria-label="Gráficos de '+esc(m.id)+'">Gráficos'+IC_GRAF+'</button>'+
-    '<button type="button" class="btn ghost sm" data-flip="'+esc(m.id)+'"'+(m.activa?"":" disabled")+' title="'+(m.activa?"Girar la tarjeta y ver el diagrama unifilar":"Disponible cuando la móvil esté integrada")+'">Unifilar'+IC_FLIP+'</button></div></div>';
+    '<button type="button" class="btn ghost sm" data-flip="'+esc(m.id)+'"'+(m.activa?"":" disabled")+' title="'+(m.activa?"Girar la tarjeta y ver el diagrama unifilar":(m.estado==="pendiente"?"No disponible: pendiente de integrar":"No disponible: sin comunicación con los relés"))+'">Unifilar'+IC_FLIP+'</button></div></div>';
   var relN='<div class="relnote">Relés: '+esc(relesTxt(m))+'</div>';
-  var attrs='data-id="'+esc(m.id)+'"';
+  var attrs='data-id="'+esc(m.id)+'" tabindex="0" aria-label="'+esc(m.id)+': abrir el detalle"';
   if(!m.activa){
     var pend=m.estado==="pendiente";
     return '<div class="se nc '+estCls(m)+(sel?" sel":"")+'" '+attrs+'>'+head+
       '<div class="lvl"><div class="kv"><b>23 kV</b><small>'+esc(etqDe(m.main))+' · '+esc(m.main.modelo)+'</small></div>'+tag("dash","Sin datos")+'<span class="meas">—</span></div>'+
       '<div class="lvl"><div class="kv"><b>6,9 kV</b><small>barra</small></div>'+tag("dash","Sin datos")+'<span class="meas">—</span></div>'+
-      '<div class="note'+(pend?"":" warn")+'"><div class="nt"><span>'+(pend?"Integración en curso: "+esc(relesTxt(m)):"Sin comunicación con los relés")+'</span></div></div>'+relN+'</div>';
+      '<div class="note'+(pend?"":" ncw")+'"><div class="nt"><span>'+(pend?"Pendiente de integrar: "+esc(relesTxt(m)):"Sin comunicación con los relés")+'</span></div></div>'+relN+'</div>';
   }
   var mn=m.main,l=mn.last,g=m.gen69,perd=m.perdida;
   var i00=(mn.ok&&mn.mideI&&!m.sinCom)?num(l.i_prom):null,s00=(mn.ok&&!m.sinCom)?num(l.s_kva):null;
@@ -396,9 +437,10 @@ function tarjeta(m){
   }).join("");
   var notas="";
   alertasSinAck(m).forEach(function(r){notas+=notaAlerta(m,r);});
+  notas+=notasAck(m);
   if(perd&&!mantOn()){
     var psa=perdSinAck(m);
-    notas+='<div class="note '+(psa?"err":"")+'">'+(psa?IC_ERR:"")+'<div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(perd.barra?'Barra de 23 kV de la Sala 12 sin tensión (incoming abiertos)':'Alimentador '+esc(perd.q)+' de la Sala 12 sin tensión')+(perd.desde?' · desde '+cuando(perd.desde):'')+'. La móvil no tiene tensión en 23 kV ni en 6,9 kV.</span></div>'+(psa?'<button type="button" class="btn danger sm" data-ack="SALA">Reconocer</button>':'')+'</div>';
+    notas+='<div class="note '+(psa?"err":"")+'">'+(psa?IC_ERR:"")+'<div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(perd.barra?'Barra de 23 kV de la Sala 12 sin tensión (incoming abiertos)':'Alimentador '+esc(perd.q)+' de la Sala 12 sin tensión')+(perd.desde?' · desde '+cuando(perd.desde):'')+'. La móvil no tiene tensión en 23 kV ni en 6,9 kV.'+(psa?' La alarma se reconoce en la Sala 12.':'')+'</span></div>'+(psa?'<button type="button" class="btn sec sm" data-gosala="1">Ver Sala 12</button>':'')+'</div>';
   }
   m.reles.forEach(function(r){
     if(r.incoh)notas+='<div class="note warn"><div class="nt"><span>'+esc(etqDe(r))+': '+fmt(r.iMed,1)+' A con el 52 abierto en la última lectura. Revisar el contacto 52a/52b.</span></div></div>';
@@ -406,7 +448,7 @@ function tarjeta(m){
   });
   var nSin=m.reles.length-m.comCount;
   if(m.sinCom)notas+=notaSinCom(m);
-  else if(nSin>0)notas+='<div class="note warn"><div class="nt"><span>'+nSin+' de '+m.reles.length+' relés sin comunicación</span></div></div>';
+  else if(nSin>0)notas+='<div class="note ncw"><div class="nt"><span>'+nSin+' de '+m.reles.length+' relés sin comunicación</span></div></div>';
   if(m.desact)notas+='<div class="note warn"><div class="nt"><span>Datos desactualizados: última lectura '+hhmm(m.ts)+'</span></div></div>';
   var v23,v69t;
   if(perd){v23='0,00<em>kV</em>';v69t='0,00<em>kV</em>';}
@@ -450,7 +492,7 @@ function unifilarSvg(m){
   return s+'</svg>';
 }
 function dorso(m){
-  return '<div class="se '+estCls(m)+(m.id===selected?" sel":"")+((alertasSinAck(m).length)?" al":"")+'" data-id="'+esc(m.id)+'">'+
+  return '<div class="se '+estCls(m)+(m.id===selected?" sel":"")+((alertasSinAck(m).length)?" al":"")+'" data-id="'+esc(m.id)+'" tabindex="0" aria-label="'+esc(m.id)+', unifilar: abrir el detalle">'+
     '<div class="se-head"><div class="hl"><b>'+esc(m.id)+'</b><span class="pm">Unifilar · '+esc(m.parron)+'</span></div><div class="hr"><button type="button" class="btn ghost sm" data-flip="'+esc(m.id)+'">Volver'+IC_FLIP+'</button></div></div><div class="uv">'+unifilarSvg(m)+'</div></div>';
 }
 
@@ -482,22 +524,23 @@ function salaSvg(S){
 }
 function salaCard(S){
   var al=alertasSinAck(S),notas="";
-  var head='<div class="se-head"><div class="hl"><b>Sala 12</b><span class="pm">'+esc(S.parron)+'</span></div><div class="hr">'+(S.bus===true?tag("yellow","Barra energizada",true):(S.bus===false?tag("gray","Barra sin tensión",true):tag("dash","Sin datos",true)))+'</div></div>';
+  var head='<div class="se-head"><div class="hl"><b>Sala 12</b><span class="pm">'+esc(S.parron)+'</span></div><div class="hr">'+(S.bus===true?tag("on","Barra energizada",true):(S.bus===false?tag("gray","Barra sin tensión",true):tag("dash","Sin datos",true)))+'</div></div>';
   if(!S.activa||!S.comunica){
-    return '<div class="se sala nc">'+head+'<div class="uv">'+salaSvg(S)+'</div><div class="note warn"><div class="nt"><span>'+(S.activa?"Sin comunicación con los relés de la Sala 12":"Integración en curso")+'</span></div></div><div class="relnote">Relés: 2× L90 · 760</div></div>';
+    return '<div class="se sala nc" tabindex="0" aria-label="Sala 12">'+head+'<div class="uv">'+salaSvg(S)+'</div><div class="note'+(S.activa?" ncw":"")+'"><div class="nt"><span>'+(S.activa?"Sin comunicación con los relés de la Sala 12":"Integración en curso")+'</span></div></div><div class="relnote">Relés: 2× L90 · 760</div></div>';
   }
   al.forEach(function(r){
     var f=S.fd.filter(function(x){return x.q===r.interruptor;})[0];
     var extra=f&&f.dest&&!/^sin carga$/i.test(f.dest)?" · alimenta "+f.dest:"";
     notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Interruptor '+esc(r.interruptor)+' '+esc((r.est||"").toLowerCase())+'</b><span>desde '+cuando(r.desde)+' (hace '+haceTxt(ahoraMs()-(r.desde?r.desde.getTime():ahoraMs()))+')'+esc(extra)+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(S,r))+'">Reconocer</button></div>';
   });
+  notas+=notasAck(S);
   if(S.bus===false&&!mantOn())notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Barra de 23 kV sin tensión</b><span>Ambos incoming abiertos.</span></div></div>';
   var rows=S.fd.map(function(f){
     var sinC=f.dest===""||/^sin carga$/i.test(f.dest);
     var txt=sinC?(f.est==="CERRADO"?"en espera"+(f.iv!=null?" · "+fmt(f.iv,1)+" A":""):(f.est?"abierto":"sin com.")):(f.en===true?"energizado"+(f.iv!=null?" · "+fmt(f.iv,1)+" A":""):(f.en===false?"sin tensión":"sin datos"));
     return '<div class="d'+((f.en===false&&!sinC&&sinAckDe(S,f.r))?" bad":"")+'"><span><b>'+f.q+'</b> → '+esc(sinC?"sin carga":f.dest)+'</span><span>'+txt+'</span></div>';
   }).join("");
-  return '<div class="se sala'+(al.length?" al nr":"")+'">'+head+'<div class="uv">'+salaSvg(S)+'</div><div class="dest">'+rows+'</div>'+notas+edad({main:null,ts:S.reles.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop()?fechaDe(S.reles.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop()):null})+'<div class="relnote">Relés: 2× L90 · 760</div></div>';
+  return '<div class="se sala'+(al.length?" al nr":"")+'" tabindex="0" aria-label="Sala 12'+(al.length?', '+al.length+' alarma(s) sin reconocer':'')+'">'+head+'<div class="uv">'+salaSvg(S)+'</div><div class="dest">'+rows+'</div>'+notas+edad({main:null,ts:S.reles.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop()?fechaDe(S.reles.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop()):null})+'<div class="relnote">Relés: 2× L90 · 760</div></div>';
 }
 
 /* Las tarjetas se actualizan en el lugar: solo se reemplaza la que cambio. Asi el cursor encima, las transiciones y el
@@ -536,7 +579,7 @@ function pintarVersion(){
 function render(){
   pintarVersion();
   var todos=datos.moviles.concat(datos.sala?[datos.sala]:[]);
-  var fil=el("fTarj").value,alPrim=el("chkAl").checked;
+  var fil=kioskOn?"todas":el("fTarj").value,alPrim=!kioskOn&&el("chkAl").checked;   // en la pantalla de sala el orden es fijo (ISA-101): una alarma no mueve las tarjetas
   function sinAck(m){return alertasSinAck(m).length>0||perdSinAck(m);}
   var lista=todos.filter(function(m){
     if(fil==="alarma")return sinAck(m);
@@ -569,24 +612,29 @@ function renderKpis(){
   el("kalbox").className="kpi"+(sin?" bad":"");
   el("dal").innerHTML=items.map(function(m){if(!m.comunica)return '<i class="'+(m.estado==="pendiente"?"p":"n")+'"></i>';return '<i class="'+(alertasSinAck(m).length?"r":"o")+'"></i>';}).join("");
   el("kbar").className="kbar"+(sin?" al":(mantOn()?" mt":""));
-  el("kst").textContent=mantOn()?"MODO MANTENIMIENTO · alarmas desactivadas":(sin?sin+(sin===1?" alarma sin reconocer":" alarmas sin reconocer"):"Sin alarmas pendientes");
+  var resumen=[];
+  items.forEach(function(m){alertasSinAck(m).forEach(function(r){resumen.push(descAlarma(m,r).replace(/ desde .*$/,""));});if(m.id!==SALA_ID&&perdSinAck(m))resumen.push(m.id+" · pérdida de suministro");});
+  el("kst").textContent=mantOn()?"Mantenimiento · alarmas desactivadas · quedan "+mantResta():(sin?(sin===1?"1 alarma":sin+" alarmas")+" · "+resumen.slice(0,3).join(" · ")+(resumen.length>3?" · y "+(resumen.length-3)+" más":""):"Sin alarmas pendientes");
   el("kack").style.display=sin?"":"none";
+  var ku=datos.estado&&fechaDe(datos.estado.ultima);el("kul").textContent=ku?"Última lectura "+hhmmss(ku):"";
   var nc=el("navcnt");if(nc){nc.style.display=sin?"":"none";nc.textContent=sin;}
   renderMant();
 }
 function renderMant(){
-  var on=mantOn(),b=el("mant"),bar=el("mantbar"),rest=on?Math.max(0,MANT_MAX-(ahoraMs()-mant)):0,h=Math.floor(rest/3600000),mi=Math.ceil((rest%3600000)/60000);
-  if(mi===60){h++;mi=0;}
+  var on=mantOn(),b=el("mant"),bar=el("mantbar");
   b.className="hbtn"+(on?" on":"");b.setAttribute("aria-pressed",on?"true":"false");
   bar.style.display=on?"":"none";
-  if(on)bar.innerHTML='<div><b>Modo mantenimiento</b><span>Las alarmas y avisos están desactivados. Los estados y la bitácora de maniobras siguen registrándose. Se desactiva solo en '+(h?h+" h ":"")+mi+' min.</span></div><button type="button" class="btn sec sm" id="mantoff">Desactivar</button>';
+  if(on)bar.innerHTML='<div><b>Modo mantenimiento</b><span>Las alarmas y avisos están desactivados. Los estados y la bitácora de maniobras siguen registrándose. Se desactiva solo en '+mantResta()+'.</span></div><button type="button" class="btn sec sm" id="mantoff">Desactivar</button>';
 }
 el("mant").onclick=function(){
-  var on=!mantOn();mantSet(on);render();
-  toast(on?"Modo mantenimiento activado: alarmas desactivadas por 4 h como máximo.":"Modo mantenimiento desactivado: las alarmas vuelven a funcionar.");
+  if(mantOn()){mantSet(false);render();toast("Modo mantenimiento desactivado: las alarmas vuelven a funcionar.");return;}
+  // Silenciar la supervision es la accion mas delicada del dashboard: se confirma y se elige la duracion
+  dialogo({tit:"¿Activar el modo mantenimiento?",txt:"Mientras dure, <b>no se mostrarán alarmas ni avisos</b> en ninguna móvil ni en la Sala 12. Los estados, el unifilar y el registro de maniobras siguen funcionando. Elija por cuánto tiempo:",
+    botones:[{t:"Cancelar",v:null,cls:"sec"},{t:"1 hora",v:1,cls:"warn"},{t:"2 horas",v:2,cls:"warn"},{t:"4 horas",v:4,cls:"warn"}],
+    cb:function(h){mantSet(true,h*3600000);render();toast("Modo mantenimiento activado por "+h+(h===1?" hora":" horas")+": alarmas desactivadas.");}});
 };
 el("mantbar").onclick=function(e){var t=e.target||e.srcElement;if(t&&t.id==="mantoff")el("mant").onclick();};
-setInterval(function(){if(mant&&!mantOn()){mantSet(false);render();toast("Modo mantenimiento desactivado automáticamente (4 h).");}else if(mantOn())renderMant();},30000);
+setInterval(function(){if(mant&&!mantOn()){mantSet(false);render();toast("Modo mantenimiento terminado: las alarmas vuelven a funcionar.");}else if(mantOn())renderMant();},30000);
 
 /* ====================== Tablas ====================== */
 var htmlDe={};
@@ -640,12 +688,13 @@ function renderEventos(){
   function durDe(e){ // solo importa cuanto tiempo estuvo el interruptor fuera de su posicion normal (apertura -> cierre)
     if(e.a===normalDe(e.movil,e.interruptor))return "—";
     var k=e.movil+"|"+e.interruptor,d0=fechaDe(e.fecha_hora),fin=durs[e.fecha_hora+"|"+k];if(!d0)return "—";if(fin){var d1=fechaDe(fin);return d1?durTxt(d1.getTime()-d0.getTime()):"—";}return durTxt(ahoraMsv-d0.getTime())+" (en curso)";}
-  var rows=ev.map(function(e){var d=fechaDe(e.fecha_hora);return '<tr><td class="mono num">'+(d?fh(d):esc(e.fecha_hora))+'</td><td>'+esc(e.movil)+'</td><td>'+esc(datos.etq[e.movil+"|"+e.interruptor]||e.interruptor)+'</td><td>'+tag(e.a==="ABIERTO"?"red":"yellow",esc(e.de)+' a '+esc(e.a),true)+'</td><td class="num">'+durDe(e)+'</td></tr>';}).join("");
+  var rows=ev.map(function(e){var d=fechaDe(e.fecha_hora);return '<tr><td class="mono num">'+(d?fh(d):esc(e.fecha_hora))+'</td><td>'+esc(e.movil)+'</td><td>'+esc(datos.etq[e.movil+"|"+e.interruptor]||e.interruptor)+'</td><td>'+cambioTxt(e.de,e.a)+'</td><td class="num">'+durDe(e)+'</td></tr>';}).join("");
   ponerHtml(box,'<table><thead><tr><th>Fecha y hora</th><th>Móvil / Sala</th><th>Interruptor</th><th>Cambio</th><th>Tiempo fuera de servicio</th></tr></thead><tbody>'+(rows||'<tr class="empty"><td colspan="5">Sin maniobras registradas. Cada apertura o cierre de un interruptor aparecerá aquí con su hora.</td></tr>')+'</tbody></table>');
   var ce=(datos.estado&&num(datos.estado.cada_estados))||15;
   if(regTab==="man")el("evsub").textContent="Cada apertura muestra cuánto tiempo quedó el interruptor fuera de servicio, hasta su cierre (hasta 7 días). Consulta cada "+ce+" s.";
   el("nman").textContent=datos.eventos.length||"";
 }
+function cambioTxt(de,a){return '<span class="chg"><i class="sq'+(a==="CERRADO"?" c":"")+'"></i>'+esc(String(de||"").toLowerCase())+' → '+esc(String(a||"").toLowerCase())+'</span>';}
 var regTab="man";
 function setReg(k){
   regTab=k;
@@ -661,8 +710,8 @@ function renderAlarmas(){
   var box=el("alarmas"),nAct=episodiosAlarma().filter(function(x){return x.est==="Activa";}).length;
   el("nal").textContent=nAct||"";el("nal").className="tn"+(nAct?" r":"");
   var rows=filasAlarmas().map(function(x){
-    var k=x.est==="Activa"?"red":(x.est==="Reconocida"?"blue":"gray"),ak=x.ack&&x.ack.t?fechaDe(x.ack.t):null;
-    return '<tr><td>'+tag(k,x.est,true)+'</td><td class="mono num">'+fh(fechaDe(x.ini)||x.ini)+'</td><td>'+esc(x.movil)+'</td><td>'+esc(datos.etq[x.movil+"|"+x.interruptor]||x.interruptor)+'</td><td>'+tag("red",esc(x.estado),true)+'</td>'+
+    var k=x.est==="Activa"?"red":(x.est==="Reconocida"?"gray":"dash"),ak=x.ack&&x.ack.t?fechaDe(x.ack.t):null;
+    return '<tr><td>'+tag(k,x.est,true)+'</td><td class="mono num">'+fh(fechaDe(x.ini)||x.ini)+'</td><td>'+esc(x.movil)+'</td><td>'+esc(datos.etq[x.movil+"|"+x.interruptor]||x.interruptor)+'</td><td>'+esc(String(x.estado||"").toLowerCase())+'</td>'+
       '<td class="'+(x.ack?"":"dim")+'">'+(x.ack?esc(x.ack.por)+' · '+(ak?hhmmss(ak):esc(x.ack.hora)):"Sin reconocer")+'</td><td class="mono num'+(x.fin?"":" dim")+'">'+(x.fin?fh(fechaDe(x.fin)||x.fin):"—")+'</td><td class="num">'+(x.durMs!=null?durTxt(x.durMs)+(x.fin?"":" (en curso)"):"—")+'</td></tr>';
   }).join("");
   ponerHtml(box,'<table><thead><tr><th>Estado</th><th>Inicio</th><th>Móvil / Sala</th><th>Interruptor</th><th>Posición</th><th>Reconocimiento</th><th>Normalización</th><th>Duración</th></tr></thead><tbody>'+(rows||'<tr class="empty"><td colspan="8">Sin alarmas en el período. Se registran cuando un interruptor queda fuera de su posición normal.</td></tr>')+'</tbody></table>');
@@ -928,12 +977,15 @@ function graficos(auto){
   var w=vent(),t0=w.t0,t1=w.t1,lim=el("chkLim").checked,cfgs=[];
   var m=datos.moviles.filter(function(x){return x.id===selected;})[0];
   var rv=function(a){return a;};
-  if(!cmp&&!m){el("charts").innerHTML="";el("gstat").style.display="none";return;}
+  if(!cmp&&!m){el("charts").innerHTML="";el("charts").style.minHeight="";el("gstat").style.display="none";return;}
   var verSc=el("chkSc").checked;
   var sig=[cmp,selected,t0,t1,lim,el("chkMk").checked,verSc,m?m.sinCom:0,datos.hist.length,datos.eventos.length,JSON.stringify(cmpSel),rango.auto,rango.h||24,zoom?1:0].join("|")+"|"+(datos.hist.length?datos.hist[datos.hist.length-1].fecha_hora:"");
   var hov=false;[].slice.call(document.querySelectorAll("#charts .cbox")).forEach(function(b){if(b.getAttribute("data-hover")==="1")hov=true;});
   if(auto&&sigGraf!==""&&(sig===sigGraf||hov||DRAG))return;   // sigGraf vacio = cambio pedido por el usuario: se redibuja siempre
   sigGraf=sig;
+  // Mantiene el alto de la seccion mientras se reconstruye: al medir el ancho de cada grafico (clientWidth) el navegador
+  // recalcula la pagina con los graficos vacios, la pagina se acorta y quien estaba al final saltaba a los graficos.
+  var chs0=el("charts");if(chs0.offsetHeight)chs0.style.minHeight=chs0.offsetHeight+"px";
   renderCmpBar();
   if(cmp)el("gstat").style.display="none";
   var vacio=null;
@@ -960,8 +1012,8 @@ function graficos(auto){
     if(s1.cargando){el("charts").innerHTML='<div class="chart sk"><i></i><i></i></div><div class="chart sk"><i></i><i></i></div>';return;}
     var d1=datosMovil(m,s1.filas),mk=marcasDe(m,t0,t1),con23=d1.medido||d1.calc,a23=d1.medido?d1.v23:d1.v23c,bd=verSc?d1.bandas:[];
     estadoGraf(m,d1,t0,t1);
-    var FC=[{c:1,w:3.2},{c:2,w:2.2},{c:4,w:1.5}];   // VAB, VBC y VCA: color y grosor distintos para distinguirlas aunque se superpongan
-    var fases=function(arr,nivel){return FASES.map(function(f,i){return {n:f.n,short:nivel+" "+f.n,c:FC[i].c,w:FC[i].w,axis:"L",u:"kV",d:2,pts:enVentana(arr[i],t0,t1)};}).filter(function(s){return s.pts.length;});};
+    var FC=[{c:1,w:3},{c:2,w:2.2,dash:"8 4"},{c:4,w:1.8,dash:"2 3"}];   // VAB, VBC y VCA: color y grosor distintos para distinguirlas aunque se superpongan
+    var fases=function(arr,nivel){return FASES.map(function(f,i){return {n:f.n,short:nivel+" "+f.n,c:FC[i].c,w:FC[i].w,dash:FC[i].dash,axis:"L",u:"kV",d:2,pts:enVentana(arr[i],t0,t1)};}).filter(function(s){return s.pts.length;});};
     if(con23)cfgs.push({title:"Tensi\u00f3n lado 23 kV"+(d1.calc?" (calculada)":"")+" \u00b7 entre fases [kV]",t0:t0,t1:t1,lim:lim,marks:mk,bands:bd,axes:{L:{title:"kV",minSpan:.4,lim:[21.85,24.15]}},series:fases(a23,"23 kV")});
     cfgs.push({title:"Tensi\u00f3n barra 6,9 kV \u00b7 entre fases [kV]",t0:t0,t1:t1,lim:lim,marks:mk,bands:bd,axes:{L:{title:"kV",minSpan:.1,lim:[6.555,7.245]}},series:fases(d1.v69,"6,9 kV")});
     var serI=m.reles.map(function(r,i){return {n:etqDe(r)+(r.interruptor===(m.main&&m.main.interruptor)?" (23 kV)":""),short:etqDe(r),c:(i%7)+1,axis:"L",u:"A",d:1,pts:enVentana(d1.cur[r.interruptor]||[],t0,t1)};}).filter(function(s){return s.pts.length;});
@@ -977,6 +1029,7 @@ function graficos(auto){
     dibujar(el("cb"+i),el("cl"+i),null,c);
   });
   ultCfg=cfgs.filter(function(c){return c.series.length;});
+  chs.style.minHeight="";   // ya dibujados: la seccion vuelve a su alto natural
   // Entrada animada solo cuando el usuario cambia de movil, de pestana o de rango; nunca en el refresco automatico
   if(animarGraf){animarGraf=false;chs.classList.remove("entra");void chs.offsetWidth;chs.classList.add("entra");clearTimeout(entraT);entraT=setTimeout(function(){chs.classList.remove("entra");},1500);}
   el("zlab").textContent=(zoom?"Zoom: ":"Vista completa: ")+fh(t0)+" – "+fh(t1);
@@ -990,7 +1043,7 @@ function estadoGraf(m,d1,t0,t1){
   var h=IC_COM+'<div>';
   if(!m.activa)h+='<b>'+esc(m.id)+' no está integrada al lector</b><span>'+(m.estado==="pendiente"?"Integración en curso.":"La base de datos la marca «sin comunicación», por lo que el programa lector no la consulta.")+' Se muestran las lecturas que existan en el historial.</span>';
   else if(m.sinCom)h+='<b>'+esc(m.id)+' sin comunicación'+(m.ultCom?' desde '+fh(m.ultCom)+' (hace '+haceTxt(ahoraMs()-m.ultCom.getTime())+')':'')+'</b><span>Los gráficos muestran lo registrado hasta ese momento. Si la móvil no tiene respaldo y sus relés se apagaron, esa es la hora probable del corte de energía.</span>';
-  else h+='<b>'+esc(m.id)+' tuvo períodos sin comunicación en esta ventana</b><span>Hoy comunica con normalidad. Los cortes están marcados con una franja morada en cada gráfico.</span>';
+  else h+='<b>'+esc(m.id)+' tuvo períodos sin comunicación en esta ventana</b><span>Hoy comunica con normalidad. Los cortes están marcados con una franja ámbar en cada gráfico.</span>';
   if(bs.length)h+='<ul>'+bs.slice(-6).map(function(b){return '<li><i></i>'+fh(b.t0)+' → '+(b.vigente?'continúa':(b.abierta?'fin de los datos':fh(b.t1)))+' · '+durTxt(b.t1-b.t0)+'</li>';}).join("")+'</ul>';
   ponerHtml(g,h+'</div>');
   g.style.display="";
@@ -1042,8 +1095,8 @@ el("zr").onclick=function(){var w=vent(),d=(w.t1-w.t0)*0.25;if(zoom)setZoom(w.t0
 /* ====================== Actualizar lecturas ====================== */
 var leyendo=false,ultManual=0;
 function setBusy(on,txt){
-  ["refreshH"].forEach(function(id){var b=el(id);b.classList.toggle("busy",on);b.disabled=on;});
-  el("refreshlb").textContent=txt||"Actualizar lecturas";
+  ["refreshH","krefresh"].forEach(function(id){var b=el(id);b.classList.toggle("busy",on);b.disabled=on;});
+  el("refreshlb").textContent=el("krefreshlb").textContent=txt||"Actualizar lecturas";
 }
 function finLectura(){leyendo=false;setBusy(false);}
 function leerAhora(){
@@ -1067,7 +1120,7 @@ function leerAhora(){
     })();
   });
 }
-el("refreshH").onclick=leerAhora;
+el("refreshH").onclick=el("krefresh").onclick=leerAhora;
 
 /* ====================== Carga y eventos ====================== */
 function setLive(cls,txt){var l=el("live");l.className="tag "+cls;l.innerHTML='<span class="dot" style="background:currentColor;margin-right:6px;width:6px;height:6px"></span>'+esc(txt);}
@@ -1147,6 +1200,13 @@ function irA(id){
   var y=s.getBoundingClientRect().top+(window.pageYOffset||document.documentElement.scrollTop||0)-78;
   try{window.scrollTo({top:y,behavior:"smooth"});}catch(e){window.scrollTo(0,y);}
 }
+/* Lleva a la tarjeta de la Sala 12 y la destaca un momento (atajo 8 y boton «Ver Sala 12») */
+function irSala(){
+  var n=document.querySelector("#grid .se.sala");if(!n)return;
+  if(!kioskOn){var y=n.getBoundingClientRect().top+(window.pageYOffset||0)-90;try{window.scrollTo({top:y,behavior:"smooth"});}catch(e){window.scrollTo(0,y);}}
+  n.classList.remove("flash");void n.offsetWidth;n.classList.add("flash");setTimeout(function(){n.classList.remove("flash");},1700);
+  try{n.focus({preventScroll:true});}catch(e){n.focus();}
+}
 function verGraficos(id){cerrarDw(true);selected=id;cmp=false;zoom=null;sigGraf="";animarGraf=true;render();irA("sec-graf");}
 
 /* ====================== Linea de tiempo de 24 h ====================== */
@@ -1161,7 +1221,7 @@ function renderTl(){
   function X(t){return Math.max(0,Math.min(W,(t-t0)/sp*W));}
   function rect(cls,a,b,tit){var x0=X(a),x1=Math.max(X(b),x0+1.5);return '<rect class="'+cls+'" x="'+x0.toFixed(1)+'" y="0" width="'+(x1-x0).toFixed(1)+'" height="'+H+'"><title>'+esc(tit)+'</title></rect>';}
   var rows=datos.moviles.map(function(m){
-    var s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><rect class="tb" x="0" y="0" width="'+W+'" height="'+H+'"/>',res='<span class="dim">no integrada</span>';
+    var s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><rect class="tb" x="0" y="0" width="'+W+'" height="'+H+'"/>',res='<span class="dim">'+(m.estado==="pendiente"?"pendiente de integrar":"sin comunicación")+'</span>';
     if(m.activa){
       var d=serieDe(m),est={},segs=[],seg=null,tSin=0,tSc=0,nSc=0,vig=null;
       d.v23[0].forEach(function(p){est[p.t]=p.v>=0.8*23;});
@@ -1198,11 +1258,12 @@ function abrirDw(id){
   var nuevo=!dwId;dwId=id;selected=id;cmp=false;zoom=null;sigGraf="";animarGraf=true;
   var d=el("drawer");d.classList.add("on");d.setAttribute("aria-hidden","false");document.body.classList.add("dw");
   render();el("dwin").scrollTop=0;if(nuevo)redibujarTras();
+  setTimeout(function(){var b=el("dwin").querySelector("[data-dwx]");if(b)b.focus();},60);   // el foco entra al panel
 }
 function cerrarDw(sinRedibujo){
-  if(!dwId)return;dwId=null;
+  if(!dwId)return;var de=dwId;dwId=null;
   var d=el("drawer");d.classList.remove("on");d.setAttribute("aria-hidden","true");document.body.classList.remove("dw");
-  if(!sinRedibujo)redibujarTras();
+  if(!sinRedibujo){redibujarTras();var c=document.querySelector('#grid .se[data-id="'+de+'"]');if(c){try{c.focus({preventScroll:true});}catch(e){c.focus();}}}   // el foco vuelve a la tarjeta
 }
 function tendencia(tit,pts,u,dec,bandas,w,c,minSpan,ult){
   var en=pts.filter(function(p){return p.t>=w.t0&&p.t<=w.t1;});
@@ -1216,7 +1277,7 @@ function renderDw(){
   var m=datos.moviles.filter(function(x){return x.id===dwId;})[0];
   if(!m){cerrarDw();return;}
   var w=ventQ(),h='<div class="dwh '+estCls(m)+'"><div><b>'+esc(m.id)+'</b><span>'+esc(m.parron)+(m.tapPos?' · TAP '+esc(m.tapPos):'')+'</span></div><button type="button" class="btn ghost sm" data-dwx="1" aria-label="Cerrar el detalle" title="Cerrar (Esc)">Cerrar &#10005;</button></div>';
-  h+='<div class="dwt">'+(m.activa?(m.sinCom&&!m.perdida?tag("dash","Sin comunicación"):'<span>23 kV '+chip(m.e23)+'</span><span>6,9 kV '+chip(m.e69)+'</span>'):tag("dash",m.estado==="pendiente"?"Integración en curso":"No integrada"))+
+  h+='<div class="dwt">'+(m.activa?(m.sinCom&&!m.perdida?tag("dash","Sin comunicación"):'<span>23 kV '+chip(m.e23)+'</span><span>6,9 kV '+chip(m.e69)+'</span>'):tag("dash",m.estado==="pendiente"?"Pendiente de integrar":"Sin comunicación"))+
     (alertasSinAck(m).length?tag("red",alertasSinAck(m).length+" alarma(s) sin reconocer"):"")+'</div>';
   alertasSinAck(m).forEach(function(r){h+=notaAlerta(m,r);});
   if(m.perdida&&!mantOn())h+='<div class="note'+(perdSinAck(m)?" err":"")+'"><div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(m.perdida.barra?'Barra de 23 kV de la Sala 12 sin tensión':'Alimentador '+esc(m.perdida.q)+' de la Sala 12 sin tensión')+(m.perdida.desde?' · desde '+cuando(m.perdida.desde):'')+'</span></div></div>';
@@ -1227,12 +1288,12 @@ function renderDw(){
     var u=m.sinCom,tr=(d.medido?tendencia("Tensión 23 kV (VAB)",d.v23[0],"kV",2,d.bandas,w,1,0.4,u):"")+tendencia("Tensión barra 6,9 kV (VAB)",d.v69[0],"kV",2,d.bandas,w,1,0.2,u)+tendencia("Corriente de entrada",d.iIn,"A",1,d.bandas,w,2,2,u)+tendencia("Potencia aparente",d.sIn,"kVA",0,d.bandas,w,3,20,u);
     h+='<h4>Tendencia · últimas 24 h</h4>'+(tr||'<p class="dwv">Sin lecturas en las últimas 24 h.</p>');
   }
-  h+='<h4>Interruptores y relés</h4><table class="dwtb"><tbody>'+m.reles.map(function(r){
+  h+='<h4>Interruptores y relés</h4><table class="dwtb"><thead><tr><th>Interruptor</th><th>Relé · nivel</th><th>Estado</th><th class="num">Corriente</th></tr></thead><tbody>'+m.reles.map(function(r){
     var e=r.est?r.est.toLowerCase():(m.activa?"sin com.":"—");
     return '<tr><td><b>'+esc(etqDe(r))+'</b></td><td class="dim">'+esc(r.modelo||"")+' · '+esc(r.nivel||"")+'</td><td class="'+(sinAckDe(m,r)?"a":(r.est==="CERRADO"?"c":""))+'">'+e+'</td><td class="num">'+(r.iMed!=null&&r.com?fmt(r.iMed,1)+" A":"—")+'</td></tr>';
   }).join("")+'</tbody></table>';
   var ev=eventosDe(m).sort(function(a,b){return a.fecha_hora<b.fecha_hora?1:-1;}).slice(0,6);
-  h+='<h4>Últimas maniobras</h4>'+(ev.length?'<ul class="dwe">'+ev.map(function(e){var f=fechaDe(e.fecha_hora);return '<li><span class="num">'+(f?fh(f):esc(e.fecha_hora))+'</span><span>'+esc((e.movil===SALA_ID?"Sala 12 · ":"")+(datos.etq[e.movil+"|"+e.interruptor]||e.interruptor))+'</span>'+tag(e.a==="ABIERTO"?"red":"yellow",esc(e.a.toLowerCase()),true)+'</li>';}).join("")+'</ul>':'<p class="dwv">Sin maniobras en los últimos 7 días.</p>');
+  h+='<h4>Últimas maniobras</h4>'+(ev.length?'<ul class="dwe">'+ev.map(function(e){var f=fechaDe(e.fecha_hora);return '<li><span class="num">'+(f?fh(f):esc(e.fecha_hora))+'</span><span>'+esc((e.movil===SALA_ID?"Sala 12 · ":"")+(datos.etq[e.movil+"|"+e.interruptor]||e.interruptor))+'</span>'+tag("gray",esc(e.a.toLowerCase()),true)+'</li>';}).join("")+'</ul>':'<p class="dwv">Sin maniobras en los últimos 7 días.</p>');
   h+='<div class="dwf"><button type="button" class="btn" data-graf="'+esc(m.id)+'">Abrir gráficos completos'+IC_GRAF+'</button><span>Zoom, comparación, rangos de hasta 62 días y exportación.</span></div>';
   ponerHtml(el("dwin"),h);
 }
@@ -1242,12 +1303,23 @@ el("drawer").addEventListener("click",function(e){
   if(ak){reconocer(ak.getAttribute("data-ack"));return;}
   if(gf)verGraficos(gf.getAttribute("data-graf"));
 });
+/* Foco visible solo cuando se navega con el teclado (Chrome 74 no tiene :focus-visible) */
+document.addEventListener("keydown",function(e){if(e.key==="Tab")document.body.classList.add("kbd");});
+document.addEventListener("mousedown",function(){document.body.classList.remove("kbd");});
 /* Atajos de teclado (no actuan mientras se escribe en un campo) */
 document.addEventListener("keydown",function(e){
-  var t=e.target,tn=t&&t.tagName;
+  var t=e.target,tn=t&&t.tagName,k=e.key;
+  if(el("dlg")){   // con un dialogo abierto: Esc cancela y Tab no sale de el
+    if(k==="Escape"){e.preventDefault();cerrarDlg();}
+    else if(k==="Tab"){var bs=[].slice.call(el("dlg").querySelectorAll("button")),i=bs.indexOf(document.activeElement);e.preventDefault();bs[(i+(e.shiftKey?-1:1)+bs.length)%bs.length].focus();}
+    return;
+  }
   if(e.ctrlKey||e.metaKey||e.altKey||tn==="INPUT"||tn==="SELECT"||tn==="TEXTAREA")return;
-  var k=e.key;
+  if((k==="Enter"||k===" ")&&t&&t.classList&&t.classList.contains("se")){   // tarjeta con el foco: abre su detalle
+    e.preventDefault();var id=t.getAttribute("data-id");if(id&&!kioskOn)abrirDw(id);else if(!id)irSala();return;
+  }
   if(k==="Escape"){if(!kioskOn&&dwId)cerrarDw();return;}
+  if(k==="8"||k==="s"||k==="S"){irSala();return;}
   if(k>="1"&&k<="9"){var id="SEM "+k;if(!kioskOn&&datos.moviles.some(function(m){return m.id===id;}))abrirDw(id);return;}
   if(k==="g"||k==="G"){if(!kioskOn)irA("sec-graf");}
   else if(k==="p"||k==="P")setKiosk(!kioskOn);
@@ -1255,6 +1327,7 @@ document.addEventListener("keydown",function(e){
 });
 el("grid").addEventListener("click",function(e){
   var t=e.target,fl=t.closest?t.closest("[data-flip]"):null,ak=t.closest?t.closest("[data-ack]"):null,gf=t.closest?t.closest("[data-graf]"):null;
+  if(t.closest&&t.closest("[data-gosala]")){irSala();return;}
   if(ak){reconocer(ak.getAttribute("data-ack"));return;}
   if(gf){verGraficos(gf.getAttribute("data-graf"));return;}
   if(fl){var id=fl.getAttribute("data-flip");volt[id]=!volt[id];render();return;}

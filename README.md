@@ -33,9 +33,10 @@ SEM/
 │   ├── Comercial/                  Cotización
 │   └── Recursos/                   Ícono del programa
 ├── 03_Demo/
-│   ├── demo.html                   Dashboard con datos simulados (sin red)
-│   ├── demo_reporte.html           Reporte con datos simulados
-│   ├── demo_data.js · demo_sala12.js   Datos y simulador de la Sala 12
+│   ├── demo.html                   Dashboard con datos simulados (generado, autocontenido)
+│   ├── demo_reporte.html           Reporte con datos simulados (generado, autocontenido)
+│   ├── armar_demo.py               Genera las dos demos desde 01_Programa/web
+│   ├── demo_data.js · demo_sala12.js   Datos y simulador de la Sala 12 (fuentes de la demo)
 │   └── Reporte_SIRO_SEMS_ejemplo.pdf
 └── 90_Archivo/                     Fuera de desarrollo (ver 90_Archivo/LEEME.md)
     ├── Azure/                      Versión en la nube y Power Automate (en pausa)
@@ -53,7 +54,7 @@ Requisitos: Windows con PowerShell 5.1, acceso a la red OT de los relés y Chrom
 
 ## Desarrollo en macOS
 
-El lector solo corre en Windows. Para trabajar la web sin relés se usa la demo: desde la raíz, `python3 -m http.server 8765 --bind 127.0.0.1` y abrir `http://127.0.0.1:8765/03_Demo/demo.html` (configurado en `.claude/launch.json`). Los `.ps1`, `.bat` y `.csv` salen con CRLF por `.gitattributes`, listos para copiar a la sala.
+El lector solo corre en Windows. Para trabajar la web sin relés se usa la demo: después de cada cambio en `01_Programa/web`, ejecutar `python3 03_Demo/armar_demo.py` y abrir `03_Demo/demo.html` con doble clic. La demo lleva el CSS y el JS incrustados porque Safari no deja que un archivo local cargue archivos de una carpeta superior. Los `.ps1`, `.bat` y `.csv` salen con CRLF por `.gitattributes`, listos para copiar a la sala.
 
 ## Llevar cambios a la sala
 

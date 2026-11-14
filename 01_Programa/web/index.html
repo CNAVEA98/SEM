@@ -28,15 +28,17 @@
   <button class="hbtn pri" id="refreshH" type="button" aria-label="Actualizar lecturas" title="Leer ahora tensiones y corrientes de todos los relés (solo lectura)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 5.7 7.9l-1.4-.5A4.5 4.5 0 1 1 8 3.5V6l4-3-4-3z"/></svg><span class="lb" id="refreshlb">Actualizar lecturas</span></button>
   <button class="hbtn" id="rep" type="button" aria-label="Reporte PDF" title="Abrir el reporte para imprimir o guardar como PDF"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1h8v3H4zM2 5h12v6h-2V9H4v2H2zm2 5h8v5H4z"/></svg><span class="lb">Reporte PDF</span></button>
   <button class="hbtn" id="kio" type="button" aria-pressed="false" aria-label="Modo pantalla"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v1.5H2.5V6H1zm9 0h5v5h-1.5V2.5H10zM1 10h1.5v3.5H6V15H1zm12.5 0H15v5h-5v-1.5h3.5z"/></svg><span class="lb" id="kiolb">Modo pantalla</span></button>
-  <button class="hbtn" id="mant" type="button" aria-pressed="false" aria-label="Modo mantenimiento" title="Desactiva las alarmas y avisos mientras se hacen maniobras (se apaga solo a las 4 h)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.6 3.4l-2.3 2.3-2-.5-.5-2 2.3-2.3A4.2 4.2 0 0 0 6.9 6.1L1.4 11.6a1.9 1.9 0 0 0 2.7 2.7l5.5-5.5a4.2 4.2 0 0 0 5-5.4z"/></svg><span class="lb">Modo mantenimiento</span></button>
   <button class="hbtn" id="tema" type="button" aria-label="Cambiar tema"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z"/></svg><span class="lb" id="temalb">Tema claro</span></button>
+  <button class="hbtn" id="mant" type="button" aria-pressed="false" aria-label="Modo mantenimiento" title="Desactiva las alarmas y avisos durante maniobras (pide confirmación; 1, 2 o 4 h)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.6 3.4l-2.3 2.3-2-.5-.5-2 2.3-2.3A4.2 4.2 0 0 0 6.9 6.1L1.4 11.6a1.9 1.9 0 0 0 2.7 2.7l5.5-5.5a4.2 4.2 0 0 0 5-5.4z"/></svg><span class="lb">Modo mantenimiento</span></button>
 </header>
 
 <div class="kbar" id="kbar">
   <div class="kt">SIRO<span> Móviles</span></div>
   <div class="ks"><span id="kst" role="status" aria-live="polite">—</span><button class="btn danger sm" type="button" id="kack" style="display:none">Reconocer todas</button></div>
   <div class="kc" id="kclock">--:--:--</div>
-  <button class="btn sec sm" type="button" id="kexit">Salir (Esc)</button>
+  <span class="kul" id="kul"></span>
+  <button class="btn sec krf" type="button" id="krefresh" title="Leer ahora tensiones y corrientes de todos los relés (solo lectura)"><span id="krefreshlb">Actualizar lecturas</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 5.7 7.9l-1.4-.5A4.5 4.5 0 1 1 8 3.5V6l4-3-4-3z"/></svg></button>
+  <button class="btn sec" type="button" id="kexit">Salir (Esc)</button>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <aside class="drawer" id="drawer" aria-label="Detalle de la móvil" aria-hidden="true"><div class="dw-in" id="dwin"></div></aside>
@@ -64,7 +66,7 @@
 
   <section class="sec" id="sec-estado" aria-label="Estado de las subestaciones">
     <div class="sechead">
-      <div><h2>Estado de las subestaciones móviles</h2><span class="help">Clic en una móvil para abrir su detalle (unifilar, tendencias y maniobras), también cuando está sin comunicación. La línea de cada tarjeta es la tensión de las últimas 24 h.</span></div>
+      <div><h2>Estado actual</h2><span class="help">Clic en una móvil para abrir su detalle (unifilar, tendencias y maniobras), también cuando está sin comunicación. La línea de cada tarjeta es la tensión de las últimas 24 h.</span></div>
       <div class="tools">
         <div class="fld"><label for="fTarj">Mostrar</label><select id="fTarj"><option value="todas">Todas</option><option value="energ">Energizadas</option><option value="alarma">Con alarma</option><option value="sincom">Sin comunicación</option></select></div>
         <label class="chk"><input type="checkbox" id="chkAl" checked>Alarmas primero</label>
@@ -105,8 +107,7 @@
 
   <section class="sec x" id="sec-graf" aria-label="Gráficos">
     <div class="sechead">
-      <div><h2 id="ctitle">Gráficos</h2><span class="help">Pase el cursor para ver los valores. Arrastre sobre el gráfico para acercar una zona; Ctrl + rueda también acerca; doble clic restablece. La franja morada marca los períodos sin comunicación con los relés.</span></div>
-      <div class="chart-opts"><label class="chk"><input type="checkbox" id="chkMk" checked>Maniobras</label><label class="chk"><input type="checkbox" id="chkSc" checked>Sin comunicación</label><label class="chk"><input type="checkbox" id="chkLim">Límites ±5 %</label></div>
+      <div><h2 id="ctitle">Gráficos</h2><span class="help">Pase el cursor para ver los valores. Arrastre sobre el gráfico para acercar una zona; Ctrl + rueda también acerca; doble clic restablece. La franja ámbar marca los períodos sin comunicación con los relés.</span></div>
     </div>
     <div class="gbar">
       <div class="tabs" id="tabs" role="group" aria-label="Móvil de los gráficos"></div>
@@ -123,6 +124,10 @@
     <div class="cmpbar" id="cmpbar" style="display:none"></div>
     <div class="notif com" id="gstat" role="status" style="display:none"></div>
     <div class="charts" id="charts"></div>
+    <details class="gopts">
+      <summary>Opciones: capas, rango personalizado y exportación</summary>
+      <div class="gopts-in">
+      <div class="chart-opts"><label class="chk"><input type="checkbox" id="chkMk" checked>Maniobras</label><label class="chk"><input type="checkbox" id="chkSc" checked>Sin comunicación</label><label class="chk"><input type="checkbox" id="chkLim">Límites ±5 %</label></div>
     <div class="range">
       <span class="rlab">Rango personalizado</span>
       <div class="fld"><label for="fd">Desde</label><input class="inp" type="datetime-local" id="fd" name="desde" autocomplete="off"></div>
@@ -130,6 +135,8 @@
       <button class="btn" type="button" id="rgo">Ver rango</button>
       <button class="btn ghost" type="button" id="csvg">Exportar CSV<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8l2.5-2.5 1 1L8 12 3.75 7.5l1-1 2.5 2.5zM2 13h12v1.5H2z"/></svg></button>
     </div>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -139,7 +146,7 @@
       <p class="foot-copy">&copy; 2026 SIRO Móviles. Todos los derechos reservados.</p>
       <p class="foot-dev">Diseño y desarrollo: <b>Manuel Aguilar Jara</b> &middot; <b>Cristóbal Navea Valdes</b></p>
       <p class="foot-ver" id="footver"></p>
-      <p class="foot-keys">Atajos: <kbd>1</kbd>–<kbd>7</kbd> móvil · <kbd>G</kbd> gráficos · <kbd>P</kbd> pantalla · <kbd>T</kbd> tema · <kbd>Esc</kbd> cerrar</p>
+      <p class="foot-keys">Atajos: <kbd>1</kbd>–<kbd>7</kbd> móvil · <kbd>8</kbd> Sala 12 · <kbd>G</kbd> gráficos · <kbd>P</kbd> pantalla · <kbd>T</kbd> tema · <kbd>Esc</kbd> cerrar</p>
       <button type="button" class="foot-btn" id="legalbtn" aria-expanded="false" aria-controls="legaltxt">Aviso legal</button>
     </div>
     <p class="foot-legal" id="legaltxt" hidden>Este software, su diseño, interfaz, código fuente y documentación son obra protegida por la Ley N.º 17.336 sobre Propiedad Intelectual (Chile) y los tratados internacionales aplicables. Queda prohibida su reproducción, distribución, modificación, ingeniería inversa o comunicación pública, total o parcial, sin autorización escrita de sus titulares. Uso restringido a personal autorizado de Bbosch S.A. y Minera Los Pelambres. GE, Multilin y EnerVista son marcas de sus respectivos propietarios y se mencionan solo para identificar equipos; no implican afiliación ni patrocinio. IBM e IBM Plex son marcas de sus respectivos propietarios; este software solo usa la tipografía IBM Plex (licencia SIL OFL 1.1) y no implica afiliación ni patrocinio. La información mostrada es referencial y de apoyo a la operación: no reemplaza al sistema SCADA ni a los procedimientos de operación vigentes, y se entrega &laquo;tal cual&raquo;, sin garantía de disponibilidad ni exactitud; los titulares no responden por decisiones tomadas a partir de ella.</p>
