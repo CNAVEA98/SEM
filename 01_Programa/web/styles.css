@@ -321,10 +321,6 @@ svg.spk .sn{fill:var(--border-strong);fill-opacity:.25}
 .note.com>.ic{color:var(--nc);margin-top:2px}
 .note.com .btn{align-self:center}
 .note.ncw{border-color:var(--nc);background:var(--nc-soft);color:var(--nc-tx)}
-/* Alarma reconocida que sigue activa: neutra, con el visto en teal */
-.note.ack{background:var(--layer2);color:var(--text2)}
-.note.ack>.ic{color:var(--on-tx);margin-top:1px}
-.note.ack b{display:inline;font-size:inherit;color:var(--text)}
 /* Cambio de posicion en el registro: el simbolo del estado final (relleno = cerrado, anillo = abierto), sin rojo */
 .chg{display:inline-flex;align-items:center;white-space:nowrap;color:var(--text2)}
 .chg .sq{width:10px;height:10px;border-radius:2px;margin-right:8px;box-shadow:inset 0 0 0 2px var(--border-strong);flex:0 0 auto}

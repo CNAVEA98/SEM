@@ -18,7 +18,7 @@ var REFRESCO_MS = 5000;
 var UMBRAL_I = 2;          // A: corriente que se considera real (si hay mas con el 52 abierto se advierte)
 var SALA_ID = "Sala 12";
 /* Version de la web (pie de pagina). Subir WEB_VERSION y WEB_FECHA en CADA cambio de la web y anotarlo en 02_Documentacion\CAMBIOS.md. */
-var WEB_VERSION = "9.1", WEB_FECHA = "14-11-2026";
+var WEB_VERSION = "9.2", WEB_FECHA = "14-11-2026";
 var SALA_INC = ["52-03","52-05"], SALA_FD = ["52-06","52-09","52-10"];
 var DEMO = !!window.SIRO_DEMO, fallosSeg = 0, caida = false;
 var selected = null, cmp = false, volt = {}, acks = {}, kioskOn = false;
@@ -255,7 +255,7 @@ function reconocer(clave){
   });});
   if(!lista.length)return;
   dialogo({tit:lista.length===1?"¿Reconocer la alarma?":"¿Reconocer "+lista.length+" alarmas?",
-    txt:"Queda registrado como reconocida por «Sala de control». La alarma sigue visible en la tarjeta como reconocida hasta que el interruptor vuelva a su posición normal.",
+    txt:"Queda registrado como reconocida por «Sala de control». Deja de mostrarse en las tarjetas y queda en Registro › Alarmas como reconocida.",
     items:lista,botones:[{t:"Cancelar",v:null,cls:"sec"},{t:lista.length===1?"Reconocer":"Reconocer "+lista.length,v:1,cls:"danger"}],
     cb:function(){reconocerYa(clave);}});
 }
@@ -352,14 +352,6 @@ function notaAlerta(m,r){
   var cu="desde "+cuando(r.desde)+(r.desde?" (hace "+haceTxt(ahoraMs()-r.desde.getTime())+")":"");
   return '<div class="note err">'+IC_ERR+'<div class="nt"><b>'+nom+' '+esc(etqDe(r))+' '+esc((r.est||"").toLowerCase())+'</b><span>'+cu+(r.normal!=="CERRADO"?" · normal: "+esc(r.normal.toLowerCase()):"")+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(m,r))+'">Reconocer</button></div>';
 }
-/* Alarma reconocida que sigue activa: queda a la vista (neutra) hasta que el interruptor vuelve a su posicion normal */
-function notasAck(m){
-  if(mantOn())return "";
-  return (m.alertas||[]).filter(function(r){return !!acks[claveAlarma(m,r)];}).map(function(r){
-    var a=acks[claveAlarma(m,r)];
-    return '<div class="note ack">'+IC_OK+'<div class="nt"><span><b>'+esc(etqDe(r))+' '+esc((r.est||"").toLowerCase())+'</b> · reconocida '+esc(a.hora||"")+'</span></div></div>';
-  }).join("");
-}
 /* Franja superior de la tarjeta: el estado se lee de lejos sin leer etiquetas */
 function estCls(m){
   if(alertasSinAck(m).length||perdSinAck(m))return "st-a";
@@ -437,7 +429,6 @@ function tarjeta(m){
   }).join("");
   var notas="";
   alertasSinAck(m).forEach(function(r){notas+=notaAlerta(m,r);});
-  notas+=notasAck(m);
   if(perd&&!mantOn()){
     var psa=perdSinAck(m);
     notas+='<div class="note '+(psa?"err":"")+'">'+(psa?IC_ERR:"")+'<div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(perd.barra?'Barra de 23 kV de la Sala 12 sin tensión (incoming abiertos)':'Alimentador '+esc(perd.q)+' de la Sala 12 sin tensión')+(perd.desde?' · desde '+cuando(perd.desde):'')+'. La móvil no tiene tensión en 23 kV ni en 6,9 kV.'+(psa?' La alarma se reconoce en la Sala 12.':'')+'</span></div>'+(psa?'<button type="button" class="btn sec sm" data-gosala="1">Ver Sala 12</button>':'')+'</div>';
@@ -533,7 +524,6 @@ function salaCard(S){
     var extra=f&&f.dest&&!/^sin carga$/i.test(f.dest)?" · alimenta "+f.dest:"";
     notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Interruptor '+esc(r.interruptor)+' '+esc((r.est||"").toLowerCase())+'</b><span>desde '+cuando(r.desde)+' (hace '+haceTxt(ahoraMs()-(r.desde?r.desde.getTime():ahoraMs()))+')'+esc(extra)+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(S,r))+'">Reconocer</button></div>';
   });
-  notas+=notasAck(S);
   if(S.bus===false&&!mantOn())notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Barra de 23 kV sin tensión</b><span>Ambos incoming abiertos.</span></div></div>';
   var rows=S.fd.map(function(f){
     var sinC=f.dest===""||/^sin carga$/i.test(f.dest);
