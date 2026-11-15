@@ -6,7 +6,7 @@ Material fuera del desarrollo actual. Se conserva para retomarlo; no se mantiene
 |---|---|---|
 | `Azure/` | Versión en la nube: `swa/` (API en Node 20, login, configuración de Static Web Apps y demo), `Paquete_OT/` (exportador de la sala), `ot/` (subidor del ASUS), `dev/` (servidor de prueba y lector falso), guías de puesta en marcha, flujo de Power Automate, solicitud a TI y resúmenes de contexto | **En pausa** desde el 14-11-2026. Lo publicado en Azure quedó en la web v7.2 (17-10-2026). El flujo de Power Automate quedó con el error 400 «json invalido» sin resolver |
 | `Prototipos/` | Especificación de una app iOS (Expo + React Native) | Solo especificación, no integrada |
-| `Otros_proyectos/` | Prompt para lecturas instantáneas de P, Q e I hacia DIgSILENT PowerFactory | Proyecto aparte; reutiliza la BD y los manuales |
+| `Reportes_anteriores/` | Reportes PDF generados en la sala con el formato anterior al rediseño de la web 9.3 | Solo local: no se sube a git (traen datos reales) |
 
 ## Para retomar Azure
 

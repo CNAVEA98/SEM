@@ -22,7 +22,7 @@ body{background:#e6e9eb;font-family:Tahoma,"Segoe UI",Arial,sans-serif;font-size
 .cover .logo{position:absolute;left:50%;top:13.5%;width:30%}
 .cover .c-tit{position:absolute;left:50.6%;right:4%;top:48.5%;font-size:21pt;font-weight:700;color:#007789;line-height:1.15}
 .cover .c-demo{position:absolute;left:50.6%;top:55%;font-size:9.5pt;font-weight:700;color:#c0392b}
-.cover .c-l1,.cover .c-l2{position:absolute;left:50%;right:0;height:0;border-top:1.5pt solid #4470C3}
+.cover .c-l1,.cover .c-l2{position:absolute;left:50%;right:0;height:0;border-top:1.5pt solid #007789}
 .cover .c-l1{top:59.5%}.cover .c-l2{top:66.5%}
 .cover .c-cod{position:absolute;left:50.6%;top:61.2%;font-size:10pt;color:#222}
 .cover .c-area{position:absolute;left:50.6%;right:4%;top:63.8%;font-size:10pt;color:#87898C}
@@ -30,33 +30,27 @@ body{background:#e6e9eb;font-family:Tahoma,"Segoe UI",Arial,sans-serif;font-size
 .cover .c-anio{position:absolute;left:50.6%;top:80%;font-size:30pt;font-weight:700;color:#87898C}
 
 .cuerpo{padding:18mm 19mm 16mm 19mm}
-h2{font-size:12pt;font-weight:700;margin:18px 0 6px;color:#222}
-h2:before{content:counter(sec) ". ";}
+h2{font-size:13pt;font-weight:700;margin:20px 0 8px;color:#007789;border-bottom:.75pt solid #9FD3C7;padding-bottom:3px}
+h2:before{content:counter(sec) ". ";color:#F79417}
 h2{counter-increment:sec;page-break-after:avoid}
-h3,h4,p{page-break-after:avoid}
+h2,h3,h4,p{page-break-after:avoid}
 h3.fm{font-size:12pt;color:#007789;margin:10px 0 4px}
 .cuerpo{counter-reset:sec}
 h2.plano:before{content:""}
-h3{font-size:10.5pt;margin:12px 0 4px}
+h3{font-size:10.5pt;margin:14px 0 5px;color:#3C3C3B}
 h4{font-size:9.5pt;margin:8px 0 3px;color:#444}
 p{text-align:justify;margin:4px 0 6px;line-height:1.35}
 .pie{font-size:8.5pt;color:#87898C}
 small{color:#7a8087;font-size:7.5pt}
 
-.caja{border:.5pt solid #999;margin:4px 0 10px}
-.caja-h{background:#4470C3;color:#fff;font-weight:700;padding:3px 8px;font-size:10pt}
-.caja-b{padding:4px 10px}
 table.dt{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:8.8pt}
-table.dt th{background:#4470C3;color:#fff;text-align:left;padding:3px 6px;border:.5pt solid #999;font-weight:700}
-table.dt td{padding:1.8px 6px;border:.5pt solid #999;vertical-align:top}
+table.dt th{background:#007789;color:#fff;text-align:left;padding:3px 6px;border:.5pt solid #007789;font-weight:700}
+table.dt td{padding:2px 6px;border:.5pt solid #c9d3d6;vertical-align:top}
+table.dt tbody tr:nth-child(even) td{background:#f3f8f7}
 table.dt th.c,table.dt td.c{text-align:center}
 table.dt td.vacio{color:#87898C;font-style:italic}
 tr{page-break-inside:avoid}
 thead{display:table-header-group}
-.kpis{display:flex;margin:6px -4px}
-.kpis div{flex:1;margin:0 4px;border:.5pt solid #999;padding:6px 8px;text-align:center}
-.kpis b{display:block;font-size:18pt;color:#007789}
-.kpis span{font-size:8.5pt;color:#555}
 
 .ficha{page-break-before:always}
 .ficha:first-of-type{}
@@ -65,11 +59,9 @@ thead{display:table-header-group}
 .leg{font-size:8pt;color:#444;margin:2px 0 4px}
 .leg span{margin-right:12px;white-space:nowrap}
 .leg i{display:inline-block;width:14px;height:3px;margin-right:4px;vertical-align:middle}
-.leg i.dash{height:0;border-top:1.5px dashed #c0392b;background:none}
+.leg i.dash{height:0;border-top:1.5px dashed #3C3C3B;background:none}
 .obs{border:.5pt solid #999;min-height:70px;padding:6px 8px;font-size:9.5pt;color:#555}
 .ruta{page-break-inside:avoid;margin-top:10px}
-[contenteditable]{outline:none}
-table.dt td span[contenteditable]{display:block;min-height:22px}
 
 @media print{
   @page{size:Letter;margin:25mm 19mm 20mm 19mm}
@@ -93,3 +85,69 @@ table.dt td .fh{display:inline}
 table.dt td{white-space:nowrap}
 table.dt td.w{white-space:normal}
 table.dt td.vacio{white-space:normal}
+
+/* ---------- Cuerpo: una sola línea visual con la paleta MLP ----------
+   teal #007789 (marca y normal) · menta #9FD3C7 (banda y reglas) · naranjo #F79417 (atención) · grafito #3C3C3B · gris #87898C */
+.ficha-p{display:flex;flex-wrap:wrap;font-size:9pt;color:#3C3C3B;background:#f3f8f7;border-top:2pt solid #007789;padding:6px 10px;margin-bottom:6px}
+.ficha-p span{margin-right:22px}
+.ficha-p b{color:#007789;margin-right:4px}
+.lead{font-size:9pt;color:#5d6366;text-align:left;margin:2px 0 8px}
+p.sint{font-size:10pt;line-height:1.45;text-align:justify;margin:8px 0 2px;color:#2b2b2a}
+
+/* indicadores de la flota (grid: Chrome 74 admite grid-gap) */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);grid-gap:2.5mm;margin:8px 0 4px}
+.kpi{border:.5pt solid #d5dcde;border-top:2.5pt solid #87898C;padding:5px 7px 6px;page-break-inside:avoid}
+.kpi.bien{border-top-color:#007789}
+.kpi.mal{border-top-color:#F79417}
+.kpi b{display:block;font-size:17pt;line-height:1.1;color:#3C3C3B;white-space:nowrap}
+.kpi.bien b{color:#007789}
+.kpi.mal b{color:#b5630a}
+.kpi b i{font-style:normal;font-size:10pt;font-weight:700}
+.kpi span{display:block;font-size:8.2pt;font-weight:700;color:#3C3C3B;margin-top:2px;line-height:1.2}
+.kpi small{display:block;font-size:7.8pt;color:#87898C}
+
+/* hallazgos */
+ol.hall{list-style:none;margin:0 0 6px;padding:0;counter-reset:hl}
+ol.hall li{counter-increment:hl;border:.5pt solid #d5dcde;padding:5px 10px 5px 36px;margin:0 0 4px;position:relative;page-break-inside:avoid}
+ol.hall li:before{content:counter(hl);position:absolute;left:9px;top:6px;width:17px;height:17px;line-height:17px;border-radius:50%;background:#007789;color:#fff;text-align:center;font-weight:700;font-size:8.5pt}
+ol.hall li.sev-aten:before{background:#F79417;color:#2b2b2a}
+ol.hall li.sev-info:before{background:#87898C}
+ol.hall .hh{display:flex;align-items:center;justify-content:space-between}
+ol.hall .hh b{font-size:10.3pt;color:#2b2b2a;margin-right:10px}
+ol.hall p{margin:2px 0 0;font-size:9.2pt;text-align:left;color:#3C3C3B;line-height:1.35}
+ol.hall p.acc b{color:#007789;margin-right:4px}
+
+/* severidad: un solo matiz por nivel, dentro de la paleta */
+.sv{display:inline-block;font-size:7.6pt;font-weight:700;letter-spacing:.2px;padding:1px 8px;border-radius:9px;white-space:nowrap}
+.sv.sev-ok{background:#dcefec;color:#005f6d}
+.sv.sev-obs{background:#fde9cf;color:#8a4b00}
+.sv.sev-aten{background:#F79417;color:#2b2b2a}
+.sv.sev-info{background:#eceeef;color:#5d6366}
+
+/* fichas por móvil (inline-block: se cortan mejor entre páginas que grid o flex en Chrome 74) */
+.mvs{font-size:0;margin:0 -1.5mm}
+.mv{display:inline-block;vertical-align:top;width:calc(50% - 3mm);margin:0 1.5mm 3mm;font-size:9pt;border:.5pt solid #d5dcde;page-break-inside:avoid}
+.mv-h{display:flex;align-items:center;background:#007789;color:#fff;padding:4px 8px}
+.mv-h b{font-size:11pt;margin-right:8px}
+.mv-h span{flex:1;font-size:8.5pt;color:#d7ecea}
+.mv-h .sv{flex:none}
+.mv-h .sv.sev-ok{background:#fff;color:#005f6d}
+table.mvt{width:100%;border-collapse:collapse;margin:3px 0 4px}
+table.mvt th{text-align:left;font-weight:700;color:#3C3C3B;font-size:8.4pt;padding:2px 4px 0 8px;white-space:nowrap;width:32%}
+table.mvt td{padding:2px 8px 0 4px;font-size:8.6pt;color:#3C3C3B;vertical-align:middle}
+table.mvt td.v{font-weight:700;white-space:nowrap;width:20%;color:#2b2b2a}
+table.mvt td.g{width:48%}
+table.mvt tr.d td{white-space:nowrap}
+table.mvt td.g svg{display:block}
+table.mvt tr.d td{font-size:7.6pt;color:#87898C;padding-top:0}
+table.mvt tr.sep th,table.mvt tr.sep td{border-top:.5pt solid #e3e8e9;padding-top:4px}
+table.mvt td.fn{color:#b5630a;font-weight:700}
+.gris{color:#87898C}
+.nd{font-size:7.8pt;color:#87898C}
+
+table.dt th[rowspan]{vertical-align:bottom}
+.anx{page-break-inside:avoid;margin-bottom:10px;border:.5pt solid #d5dcde}
+.anx .g2{padding:2px 8px 4px}
+/* los <p> de hallazgos y síntesis no deben heredar page-break-after:avoid: si no, Chrome no puede cortar entre hallazgos */
+ol.hall p,p.sint,p.pie{page-break-after:auto}
+.mvs{orphans:1;widows:1}   /* cada fila de fichas es una "línea": sin esto Chrome exige dos filas por página */

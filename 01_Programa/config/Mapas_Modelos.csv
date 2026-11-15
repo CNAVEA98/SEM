@@ -57,3 +57,18 @@ S7;vca;030A;0;1;10;u16;Tension C-A RMS en kV con 2 decimales (F3): x10 = V
 S7;v_prom_ll;030D;0;1;10;u16;Tension de linea promedio en kV con 2 decimales (F3): x10 = V
 S7;fp;0313;0;1;0.01;s16;Factor de potencia trifasico (con signo, 2 decimales)
 S7;contact_input;0241;1;1;1;u16;Estado de entrada logica (Logic Input State): un registro por entrada; direccion = 0241 + (n-1); n = ci_52a / ci_52b. 1 = On
+S7;p_kw;0310;0;1;1;s16;Potencia activa trifasica, kW x multiplicador 0316 (F86). Manual SR 750/760; probado en Demandas Instantaneas
+S7;q_kvar;0311;0;1;1;s16;Potencia reactiva trifasica, kvar x multiplicador 0316 (F86)
+S7;s_kva;0312;0;1;1;s16;Potencia aparente trifasica, kVA x multiplicador 0316 (F86)
+S7;mult;0316;0;1;1;u16;Multiplicador auto-rango de potencia (1 a 100): el lector lo aplica a p_kw, q_kvar y s_kva
+UR79;ia;4F60;40;2;1;f32;UR 7.9x (L90 de TP2, TP1 y EM). Corriente fase A RMS, A. Paso por fuente 0x40 (probado en Demandas Instantaneas)
+UR79;ib;4F62;40;2;1;f32;Corriente fase B RMS, A
+UR79;ic;4F64;40;2;1;f32;Corriente fase C RMS, A
+UR79;vab;1A0F;40;2;1;f32;Tension A-B RMS, V. En 7.9x la tension esta en 1A0F (como UR6), no en 170F
+UR79;vbc;1A11;40;2;1;f32;Tension B-C RMS, V
+UR79;vca;1A13;40;2;1;f32;Tension C-A RMS, V
+UR79;p_kw;1C00;20;2;0.001;f32;Potencia activa trifasica, W x 0,001 = kW. Paso por fuente 0x20
+UR79;q_kvar;1C08;20;2;0.001;f32;Potencia reactiva trifasica, var x 0,001 = kvar
+UR79;s_kva;1C10;20;2;0.001;f32;Potencia aparente trifasica, VA x 0,001 = kVA
+UR79;fp;1C18;20;1;0.001;s16;Factor de potencia trifasico (F013)
+UR79;contact_input;2D00;1;1;1;u16;Un registro por entrada (todos los UR): direccion = 2D00 + (n-1); n = ci_52a / ci_52b

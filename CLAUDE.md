@@ -6,10 +6,10 @@ Dashboard de supervisión de las subestaciones móviles SEM 1 a SEM 7 y de la Sa
 
 ## Piezas
 
-- `01_Programa/sistema/SIRO_Moviles.ps1` (PowerShell 5.1, lector v7.1): Modbus TCP puerto 502, **solo la función 04**. Estados del 52 cada 10 s y lectura completa cada 15 min. Sirve la web y la API local con `HttpListener`.
-- `01_Programa/web/` (web v8.2): HTML, CSS y JS puros, sin librerías ni recursos externos (fuentes IBM Plex embebidas en `styles.css`). Identidad MLP: los tokens están al inicio de `styles.css`. Tema claro por defecto y tema oscuro grafito.
-- `01_Programa/config/BD_Moviles.csv` y `Mapas_Modelos.csv`: separador `;`. Mapas S8 (845/850), UR6 (T60), UR8 (F35 y L90), 745 y S7 (750/760).
-- `03_Demo/demo.html` y `demo_reporte.html` son **generados** por `python3 03_Demo/armar_demo.py`: copian `web/index.html` y `web/reporte.html` e incrustan el CSS, el JS y los datos simulados (`demo_data.js`, `demo_sala12.js`, `window.SIRO_DEMO`). No editarlos a mano. **Regenerarlos después de cada cambio de la web.** Son autocontenidos porque Safari no deja que un archivo local cargue `../`.
+- `01_Programa/sistema/SIRO_Moviles.ps1` (PowerShell 5.1, lector v7.3): Modbus TCP puerto 502, **solo la función 04**. Estados del 52 cada 30 s (desde la v7.2) y lectura completa cada 15 min. Sirve la web y la API local con `HttpListener`.
+- `01_Programa/web/` (web v9.9): HTML, CSS y JS puros, sin librerías ni recursos externos (fuentes IBM Plex embebidas en `styles.css`). Identidad MLP: los tokens están al inicio de `styles.css`. Tema claro por defecto y tema oscuro grafito.
+- `01_Programa/config/BD_Moviles.csv` y `Mapas_Modelos.csv`: separador `;`. Mapas S8 (845/850), UR6 (T60), UR8 (F35 y L90 8.3x), UR79 (L90 7.9x del STMG), 745 y S7 (750/760, con potencia desde la v7.3).
+- `03_Demo/demo.html` y `demo_reporte.html` son **generados** por `python3 03_Demo/armar_demo.py`: copian `web/index.html` y `web/reporte.html` e incrustan el CSS, el JS y los datos simulados (`demo_data.js`, `demo_sala12.js`, `demo_stmg.js`, `window.SIRO_DEMO`). No editarlos a mano. **Regenerarlos después de cada cambio de la web.** Son autocontenidos porque Safari no deja que un archivo local cargue `../`.
 - La referencia técnica completa (BD, mapas, API, operación) está en `02_Documentacion/Guia_Tecnica_SIRO_Moviles.md`.
 
 ## Reglas duras
@@ -46,7 +46,7 @@ Dashboard de supervisión de las subestaciones móviles SEM 1 a SEM 7 y de la Sa
 
 Ver `02_Documentacion/Pendientes_Internos.md` y la sección 5 de la guía técnica. En resumen:
 - SEM 1: activar los 760 (ya tienen mapa S7) y validar el mapa del 745.
-- Potencias del 750/760 (F86, multiplicador en 0316).
+- Potencias del 750/760: implementadas en la v7.3, falta validarlas en la sala.
 - Confirmar los taps y la razón TP (57,5 o 60).
 - 52-07 y 52-08 de la Sala 12: siguen como `pendiente`.
 - El reconocimiento de alarmas no identifica a la persona: queda como «Sala de control».

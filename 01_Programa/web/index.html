@@ -37,6 +37,7 @@
   <div class="ks"><span id="kst" role="status" aria-live="polite">—</span><button class="btn danger sm" type="button" id="kack" style="display:none">Reconocer todas</button></div>
   <div class="kc" id="kclock">--:--:--</div>
   <span class="kul" id="kul"></span>
+  <button class="btn sec" type="button" id="kvista" title="Cambiar entre la vista Loop Mina y la vista STMG"><span id="kvistalb">Ver STMG</span></button>
   <button class="btn sec krf" type="button" id="krefresh" title="Leer ahora tensiones y corrientes de todos los relés (solo lectura)"><span id="krefreshlb">Actualizar lecturas</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 5.7 7.9l-1.4-.5A4.5 4.5 0 1 1 8 3.5V6l4-3-4-3z"/></svg></button>
   <button class="btn sec" type="button" id="kexit">Salir (Esc)</button>
 </div>
@@ -44,8 +45,11 @@
 <aside class="drawer" id="drawer" aria-label="Detalle de la móvil" aria-hidden="true"><div class="dw-in" id="dwin"></div></aside>
 
 <main class="page" id="contenido" tabindex="-1">
+  <div class="vtabs" id="vtabs" role="tablist" aria-label="Vista">
+    <button type="button" role="tab" class="vt on" data-vista="loop" aria-selected="true">Loop Mina<span class="vtb" id="vtb-loop" style="display:none" title="Alarmas sin reconocer en Loop Mina"></span></button><button type="button" role="tab" class="vt" data-vista="stmg" aria-selected="false">STMG<span class="vtb" id="vtb-stmg" style="display:none" title="Alarmas sin reconocer en el STMG"></span></button>
+  </div>
   <div class="pagehead">
-    <h1>Subestaciones móviles<small>SEM 1 a SEM 7 y Sala 12 · supervisión en solo lectura</small></h1>
+    <h1><span id="h1t">Loop Mina</span><small id="h1s">SEM 1 a SEM 7 y Sala 12 · supervisión en solo lectura</small></h1>
     <div class="meta">
       <span class="tag gray" id="live"><span class="dot" style="background:currentColor;margin-right:6px;width:6px;height:6px"></span>Conectando…</span>
       <span>Última lectura <b class="num" id="ult">—</b></span>
@@ -57,14 +61,14 @@
   <div class="notif mant" id="mantbar" role="status" style="display:none"></div>
   <div class="notif" id="demo" role="note" style="display:none"></div>
 
-  <section class="kpis" aria-label="Resumen">
+  <section class="kpis loop" aria-label="Resumen">
     <div class="kpi"><span class="lbl">Móviles con comunicación</span><span class="val num" id="kcom">—</span><div class="dots" id="dcom"></div></div>
     <div class="kpi"><span class="lbl">Energizadas en 23 kV</span><span class="val num" id="k23">—</span><div class="dots" id="d23"></div></div>
     <div class="kpi"><span class="lbl">Energizadas en 6,9 kV</span><span class="val num" id="k69">—</span><div class="dots" id="d69"></div></div>
     <div class="kpi" id="kalbox"><span class="lbl">Alarmas activas</span><span class="val num" id="kal">—</span><div class="dots" id="dal"></div></div>
   </section>
 
-  <section class="sec" id="sec-estado" aria-label="Estado de las subestaciones">
+  <section class="sec loop" id="sec-estado" aria-label="Estado de las subestaciones">
     <div class="sechead">
       <div><h2>Estado actual</h2><span class="help">Clic en una móvil para abrir su detalle (unifilar, tendencias y maniobras), también cuando está sin comunicación. La línea de cada tarjeta es la tensión de las últimas 24 h.</span></div>
       <div class="tools">
@@ -76,7 +80,7 @@
     <div class="grid" id="grid"><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div><div class="se sk"><i></i><i></i><i></i><i></i></div></div>
   </section>
 
-  <section class="sec x" id="sec-tl" aria-label="Últimas 24 horas">
+  <section class="sec x loop" id="sec-tl" aria-label="Últimas 24 horas">
     <div class="sechead">
       <div><h2>Últimas 24 horas</h2><span class="help">Estado de cada móvil en el tiempo: energizada, sin tensión o sin comunicación. Los triángulos rojos son aperturas. Clic en una fila para abrir su detalle.</span></div>
       <div class="legend"><span><i class="f"></i>Energizada</span><span><i class="o"></i>Sin tensión</span><span><i class="n"></i>Sin comunicación</span><span><i class="g"></i>Sin registros</span></div>
@@ -84,7 +88,7 @@
     <div class="tl" id="tl"></div>
   </section>
 
-  <section class="sec x" id="sec-reg" aria-label="Registro de maniobras y alarmas">
+  <section class="sec x loop" id="sec-reg" aria-label="Registro de maniobras y alarmas">
     <div class="sechead">
       <div><h2>Registro</h2><span class="help" id="evsub"></span></div>
       <div class="tools" id="tools-man">
@@ -105,7 +109,7 @@
     <div class="tablewrap h7" id="alarmas" tabindex="0" role="region" aria-label="Historial de alarmas" style="display:none"></div>
   </section>
 
-  <section class="sec x" id="sec-graf" aria-label="Gráficos">
+  <section class="sec x loop" id="sec-graf" aria-label="Gráficos">
     <div class="sechead">
       <div><h2 id="ctitle">Gráficos</h2><span class="help">Pase el cursor para ver los valores. Arrastre sobre el gráfico para acercar una zona; Ctrl + rueda también acerca; doble clic restablece. La franja ámbar marca los períodos sin comunicación con los relés.</span></div>
     </div>
@@ -137,6 +141,13 @@
     </div>
       </div>
     </details>
+  </section>
+  <section class="sec stmgv" id="sec-stmg" aria-label="STMG: estados de interruptores">
+    <div class="sechead">
+      <div><h2>Unilineal STMG</h2><span class="help">Sala 1 → TP2 → TP1 → Sala 12 → EM, solo estados de interruptores y en solo lectura. Los cables se pintan cuando el interruptor de origen está cerrado y su barra energizada; los relés sin integrar se ven en gris punteado.</span></div>
+    </div>
+    <div class="legend" style="margin-bottom:16px"><span><i class="f"></i>Energizado / cerrado</span><span><i class="o"></i>Sin tensión / abierto</span><span><i class="n"></i>Sin comunicación</span><span><i class="p"></i>Pendiente de integrar</span></div>
+    <div id="stmg"></div>
   </section>
 </main>
 

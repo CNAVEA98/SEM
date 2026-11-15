@@ -16,3 +16,9 @@ desktop.ini
 
 # Azure (archivado)
 node_modules/
+
+# Planilla con las IP reales de los reles: solo local, no se sube (regla 8 de CLAUDE.md)
+02_Documentacion/Planillas/Base de datos de IP Reles*.xlsx
+
+# Reportes generados con datos reales de la sala: solo local
+90_Archivo/Reportes_anteriores/

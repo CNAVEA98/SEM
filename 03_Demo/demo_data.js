@@ -57,7 +57,7 @@ function getDemo(url,cb){
   else if(p==="/api/estados")body=demoEstados(h);
   else if(p==="/api/eventos")body=eventos(h.dl);
   else if(p==="/api/reconocimientos")body=acks(h.dl);
-  else if(p==="/api/estado")body='{"ultima":"'+h.ultima+'","proxima":"'+ahoraSeg(new Date(new Date().getTime()+13*60000))+'","cada":15,"cada_estados":10,"ahora":"'+ahoraSeg(new Date())+'"}';
+  else if(p==="/api/estado")body='{"ultima":"'+h.ultima+'","proxima":"'+ahoraSeg(new Date(new Date().getTime()+13*60000))+'","cada":15,"cada_estados":30,"ahora":"'+ahoraSeg(new Date())+'"}';
   setTimeout(function(){cb(null,body);},15);
 }
 

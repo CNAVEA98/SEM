@@ -34,7 +34,7 @@
     Con -Diagnostico, limita la revision a una movil (por ejemplo "SEM 5").
 
 .EXAMPLE
-    .\SIRO_Moviles.ps1 -Cada 15 -CadaEstados 10
+    .\SIRO_Moviles.ps1 -Cada 15 -CadaEstados 30
 
 .EXAMPLE
     .\SIRO_Moviles.ps1 -Diagnostico -Movil "SEM 5"
@@ -47,7 +47,7 @@
 
 param(
     [double]$Cada        = 15,                     # minutos entre lecturas completas (graficos y CSV)
-    [int]   $CadaEstados = 10,                     # segundos entre consultas del estado de los interruptores
+    [int]   $CadaEstados = 30,                     # segundos entre consultas del estado de los interruptores (v7.2: antes 10)
     [int]   $PuertoWeb   = 8080,
     [string]$Csv         = "lecturas_moviles.csv",
     [string]$Bd          = "BD_Moviles.csv",
@@ -55,7 +55,7 @@ param(
     [string]$Movil       = ""
 )
 
-$Version    = "7.1"
+$Version    = "7.3"
 
 # ---------------------------------------------------------------- rutas
 $Dir        = $PSScriptRoot                   # carpeta del programa (config, web, datos)
@@ -86,7 +86,7 @@ $Inv        = [System.Globalization.CultureInfo]::InvariantCulture
 
 $Claves   = @("contact_input","ia","ib","ic","ig","in","i_prom","vab","vbc","vca","v_prom_ll","p_kw","q_kvar","s_kva","fp")
 $ClavesV  = @("vab","vbc","vca","v_prom_ll")
-$ClavesI  = @("ia","ib","ic","ig","in","i_prom","p_kw","q_kvar","s_kva","fp")
+$ClavesI  = @("ia","ib","ic","ig","in","i_prom","p_kw","q_kvar","s_kva","fp","mult")   # mult: multiplicador de potencia del 750/760 (no se guarda)
 $Columnas = @("fecha_hora","movil","interruptor","nivel","modelo","ip","comunicacion","estado_52","energizada","v_prom_kv") + $Claves
 
 # Mapa de la serie 8 (845/850) de respaldo: se usa solo si falta config\Mapas_Modelos.csv.
@@ -199,6 +199,18 @@ function Senales-De($fila, $mapas) {
             }
         }
     }
+    # Entrada de selector (columna opcional ci_selector): el 52 se informa CERRADO solo si ademas esta entrada esta en On.
+    # Caso STMG: J08 y J09 son dos interruptores con un mismo 850; el contacto "52-J9" (CI2) indica que el interruptor
+    # escogido esta cerrado y el selector (CI13 = posicion 1 = J08, CI14 = posicion 2 = J09) indica cual es.
+    $cis = [int](A-Numero $fila.ci_selector 0)
+    if ($cis -ge 1) {
+        foreach ($s in $mapas[$mapa]) {
+            if ($s.K -eq "contact_input") {
+                if ($s.T -eq "u16") { $asel = $s.A + ($cis - 1) } else { $asel = $s.A }
+                $lista += @{K="contact_input_sel"; A=$asel; N=$s.N; E=$s.E; T=$s.T}
+            }
+        }
+    }
     return ,$lista
 }
 
@@ -290,17 +302,33 @@ function Leer-Senales($con, [int]$unidad, $senales) {
             if ($s.K -like "contact_input*") { $val[$s.K] = $crudo } else { $val[$s.K] = $crudo * $s.E }
         }
     }
+    # 750/760 (formato F86): P, Q y S vienen en kW, kvar y kVA divididos por el multiplicador auto-rango (registro 0x0316)
+    if ($val.ContainsKey("mult")) {
+        $m = [double]$val["mult"]
+        if ($m -ge 1 -and $m -le 100) { foreach ($k in @("p_kw","q_kvar","s_kva")) { if ($val.ContainsKey($k)) { $val[$k] = [double]$val[$k] * $m } } }
+        else { foreach ($k in @("p_kw","q_kvar","s_kva")) { [void]$val.Remove($k) } }   # multiplicador fuera de rango: no se informa potencia
+    }
     return $val
 }
 
 # Estado del 52 segun la entrada de contacto y su polaridad
-function Estado-52($fila, $senales, $ciCrudo) {
+function Ci-On($sc, $crudo, [int]$ci) {
+    if ($sc.T -eq "u16") { return ([int64]$crudo -ne 0) }                                   # UR/S7: un registro por entrada, 1 = On
+    return (((([int64]$crudo) -shr ($ci - 1)) -band 1) -eq 1)                               # S8/745: bit (ci-1) del campo
+}
+
+# Estado del 52. $v = valores leidos (contact_input y, si corresponde, contact_input_sel). Con -SinSelector se ignora
+# el selector (sirve para contrastar el contacto del interruptor con su 52b).
+function Estado-52($fila, $senales, $v, [switch]$SinSelector) {
     $ci = [int](A-Numero $fila.ci_52a 1); if ($ci -lt 1) { $ci = 1 }
     $sc = @($senales | Where-Object { $_.K -eq "contact_input" })[0]
-    if ($sc.T -eq "u16") { $on = ([int64]$ciCrudo -ne 0) }                                  # UR: 1 = On
-    else { $on = ((([int64]$ciCrudo) -shr ($ci - 1)) -band 1) -eq 1 }                       # S8: bit (ci-1)
+    $on = Ci-On $sc $v["contact_input"] $ci
     $pol = (T $fila.polaridad_52a).ToLower()
     if ($pol -eq "off") { $cerrado = -not $on } else { $cerrado = $on }
+    $cis = [int](A-Numero $fila.ci_selector 0)
+    if ($cerrado -and $cis -ge 1 -and -not $SinSelector) {
+        $cerrado = $v.ContainsKey("contact_input_sel") -and (Ci-On $sc $v["contact_input_sel"] $cis)
+    }
     if ($cerrado) { return "CERRADO" } else { return "ABIERTO" }
 }
 
@@ -309,11 +337,10 @@ function Coherencia-52($fila, $senales, $v) {
     $cib = [int](A-Numero $fila.ci_52b 0)
     if ($cib -lt 1 -or -not $v.ContainsKey("contact_input_b")) { return "" }
     $sc = @($senales | Where-Object { $_.K -eq "contact_input" })[0]
-    if ($sc.T -eq "u16") { $onb = ([int64]$v["contact_input_b"] -ne 0) }
-    else { $onb = ((([int64]$v["contact_input_b"]) -shr ($cib - 1)) -band 1) -eq 1 }
+    $onb = Ci-On $sc $v["contact_input_b"] $cib
     $polb = (T $fila.polaridad_52b).ToLower()
     if ($polb -eq "off") { $cerradoB = -not $onb } else { $cerradoB = $onb }
-    $cerradoA = ((Estado-52 $fila $senales $v["contact_input"]) -eq "CERRADO")
+    $cerradoA = ((Estado-52 $fila $senales $v -SinSelector) -eq "CERRADO")
     if ($cerradoA -eq $cerradoB) { return "OK" } else { return "DISCREPANCIA" }
 }
 
@@ -445,7 +472,7 @@ function Sondear-Estados {
                 if ($sc.Count -eq 0) { continue }
                 try {
                     $v = Leer-Senales $con $unidad $sc
-                    Actualizar-Estado (T $r.movil) (T $r.interruptor) (Estado-52 $r $sen $v["contact_input"]) (Get-Date)
+                    Actualizar-Estado (T $r.movil) (T $r.interruptor) (Estado-52 $r $sen $v) (Get-Date)
                     $script:Coherencia[(T $r.movil) + "|" + (T $r.interruptor)] = Coherencia-52 $r $sen $v
                 } catch { Marcar-SinCom (T $r.movil) (T $r.interruptor) }
             }
@@ -498,7 +525,7 @@ function Hacer-Lectura-Interna {
                         $v[$par[0]] = ($v[$par[1][0]] + $v[$par[1][1]] + $v[$par[1][2]]) / 3.0
                     }
                 }
-                $e52 = Estado-52 $r $sen $v["contact_input"]
+                $e52 = Estado-52 $r $sen $v
                 $fila.comunicacion = "OK"; $fila.estado_52 = $e52
                 Actualizar-Estado $fila.movil $fila.interruptor $e52 $ahora
                 $script:Coherencia[$fila.movil + "|" + $fila.interruptor] = Coherencia-52 $r $sen $v
@@ -537,6 +564,24 @@ function Hacer-Lectura-Interna {
 }
 
 # ---------------------------------------------------------------- diagnostico
+# Revisa que las escalas de un rele sean coherentes (solo en el diagnostico): la tension implicita S/(raiz3 x I)
+# debe parecerse a la tension medida y el FP debe estar entre -1 y 1. Devuelve una lista de avisos (vacia si todo calza).
+function Validar-Escalas($v) {
+    $av = @()
+    if ($v.ContainsKey("fp") -and [math]::Abs([double]$v["fp"]) -gt 1.001) { $av += ("FP fuera de rango ({0}): revisar escala o direccion" -f (Num ([math]::Round([double]$v["fp"], 3)))) }
+    $ii = @(); foreach ($k in @("ia","ib","ic")) { if ($v.ContainsKey($k)) { $ii += [double]$v[$k] } }
+    $vv = @(); foreach ($k in @("vab","vbc","vca")) { if ($v.ContainsKey($k) -and [double]$v[$k] -gt 0) { $vv += [double]$v[$k] } }
+    if ($ii.Count -eq 0 -or $vv.Count -eq 0 -or -not $v.ContainsKey("s_kva")) { return $av }
+    $i = ($ii | Measure-Object -Average).Average
+    $vm = ($vv | Measure-Object -Average).Average / 1000
+    if ($i -lt 5 -or $vm -le 0) { return $av }   # con poca corriente la comparacion no es confiable
+    $vi = [math]::Abs([double]$v["s_kva"]) / ([math]::Sqrt(3) * $i)
+    if ([math]::Abs($vi - $vm) / $vm -gt 0.15) {
+        $av += ("S/(raiz3 x I) = {0} kV y tension medida = {1} kV (diferencia sobre 15 %): revisar escala de P/Q/S o I, o la fuente. Puede ser normal si el rele mide tension y corriente en niveles distintos" -f (Num ([math]::Round($vi, 2))), (Num ([math]::Round($vm, 2))))
+    }
+    return $av
+}
+
 function Hacer-Diagnostico {
     $script:Mapas = Cargar-Mapas
     $bd = Cargar-Bd
@@ -580,17 +625,20 @@ function Hacer-Diagnostico {
                 }
             } catch { Out-D ("  No se pudieron leer las entradas de contacto: " + (Mensaje-Error $_)) "Red" }
             foreach ($r in $g) {
-                Out-D ("  -- {0}  ({1}, fuente {2}, CI{3} {4}, medicion {5})" -f (T $r.interruptor), (T $r.nivel), (T $r.fuente), (T $r.ci_52a), (T $r.polaridad_52a), (T $r.medicion))
+                $txtSel = ""; if ((T $r.ci_selector) -ne "") { $txtSel = ", selector CI" + (T $r.ci_selector) }
+                Out-D ("  -- {0}  ({1}, fuente {2}, CI{3} {4}{5}, medicion {6})" -f (T $r.interruptor), (T $r.nivel), (T $r.fuente), (T $r.ci_52a), (T $r.polaridad_52a), $txtSel, (T $r.medicion))
                 try {
                     $sen = Senales-De $r $script:Mapas
                     $v = Leer-Senales $con $unidad $sen
-                    Out-D ("     Estado 52 segun BD: {0}" -f (Estado-52 $r $sen $v["contact_input"]))
+                    Out-D ("     Estado 52 segun BD: {0}" -f (Estado-52 $r $sen $v))
                     $coh = Coherencia-52 $r $sen $v
                     if ($coh -ne "") { Out-D ("     Coherencia 52a/52b (CI{0} {1}): {2}" -f (T $r.ci_52b), (T $r.polaridad_52b), $coh) $(if ($coh -eq "OK") { "" } else { "Yellow" }) }
                     foreach ($s in ($sen | Sort-Object { $_.A })) {
                         if ($s.K -like "contact_input*") { continue }
+                        if (-not $v.ContainsKey($s.K)) { Out-D ("     {0,-10} 0x{1:X4}  sin dato (multiplicador de potencia fuera de rango)" -f $s.K, $s.A) "Yellow"; continue }
                         Out-D ("     {0,-10} 0x{1:X4}  {2}" -f $s.K, $s.A, (Num ([math]::Round([double]$v[$s.K], 3))))
                     }
+                    foreach ($av in (Validar-Escalas $v)) { Out-D ("     AVISO: " + $av) "Yellow" }
                 } catch { Out-D ("     ERROR: " + (Mensaje-Error $_)) "Red" }
             }
         } finally { Cerrar-Conexion $con }

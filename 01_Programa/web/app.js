@@ -18,7 +18,7 @@ var REFRESCO_MS = 5000;
 var UMBRAL_I = 2;          // A: corriente que se considera real (si hay mas con el 52 abierto se advierte)
 var SALA_ID = "Sala 12";
 /* Version de la web (pie de pagina). Subir WEB_VERSION y WEB_FECHA en CADA cambio de la web y anotarlo en 02_Documentacion\CAMBIOS.md. */
-var WEB_VERSION = "9.2", WEB_FECHA = "14-11-2026";
+var WEB_VERSION = "9.9", WEB_FECHA = "15-11-2026";
 var SALA_INC = ["52-03","52-05"], SALA_FD = ["52-06","52-09","52-10"];
 var DEMO = !!window.SIRO_DEMO, fallosSeg = 0, caida = false;
 var selected = null, cmp = false, volt = {}, acks = {}, kioskOn = false;
@@ -101,7 +101,7 @@ function construir(){
   var last={},lastOk={};
   datos.hist.forEach(function(h){var k=h.movil+"|"+h.interruptor;if(!last[k]||h.fecha_hora>last[k].fecha_hora)last[k]=h;if(h.comunicacion==="OK"&&(!lastOk[k]||h.fecha_hora>lastOk[k]))lastOk[k]=h.fecha_hora;});
   var cada=(datos.estado&&num(datos.estado.cada))||15;
-  var cadaEst=(datos.estado&&num(datos.estado.cada_estados))||15;
+  var cadaEst=cadaEstado();
   var srvAhora=(datos.estado&&fechaDe(datos.estado.ahora))||new Date();
   // Durante una lectura completa el lector no consulta estados: la demora no debe verse como perdida de comunicacion
   var leyendoSrv=!!(datos.estado&&datos.estado.leyendo);
@@ -127,14 +127,20 @@ function construir(){
       r.coh=f?(f.coherencia||""):"";
       r.incoh=!!(r.ok&&r.mideI&&r.last.estado_52==="ABIERTO"&&r.iMed!=null&&r.iMed>UMBRAL_I);
     });
-    m.alertas=m.reles.filter(function(r){return r.alerta;});
+    var deStmg=esStmg(m.id);
+    m.alertas=m.reles.filter(function(r){   // el 52-01 de la Sala 12 alarma en la vista STMG, no en el Loop Mina
+      if(!r.alerta)return false;
+      if(deStmg)return alarmaStmg(m.id,r.interruptor);
+      return !(m.id===SALA_ID&&SALA_STMG.indexOf(r.interruptor)>=0);
+    });
     m.activa=m.estado==="activo";
-    m.okCount=m.reles.filter(function(r){return r.ok;}).length;
-    m.comCount=m.reles.filter(function(r){return r.com;}).length;
+    var rv=m.id===SALA_ID?m.reles.filter(function(r){return SALA_STMG.indexOf(r.interruptor)<0;}):m.reles;   // el 52-01 es de la vista STMG
+    m.okCount=rv.filter(function(r){return r.ok;}).length;
+    m.comCount=rv.filter(function(r){return r.com;}).length;
     m.comunica=m.activa&&m.comCount>0;
     m.sinCom=m.activa&&m.comCount===0;   // activa en la BD pero ningun rele responde (por ejemplo, la movil quedo sin energia y sin respaldo)
-    m.ultCom=null;m.reles.forEach(function(r){if(r.ultCom&&(!m.ultCom||r.ultCom.getTime()>m.ultCom.getTime()))m.ultCom=r.ultCom;});
-    var ts=m.reles.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop();
+    m.ultCom=null;rv.forEach(function(r){if(r.ultCom&&(!m.ultCom||r.ultCom.getTime()>m.ultCom.getTime()))m.ultCom=r.ultCom;});
+    var ts=rv.map(function(r){return r.last?r.last.fecha_hora:"";}).sort().pop();
     m.ts=fechaDe(ts);
     m.desact=m.ts?((ahoraMs()-m.ts.getTime())>cada*2.5*60000):false;
     if(m.id===SALA_ID)return;
@@ -157,8 +163,13 @@ function construir(){
     m.perdida=null;
   });
   var sala=byId[SALA_ID]||null;
-  datos.moviles=moviles.filter(function(m){return m.id!==SALA_ID;});
+  datos.byId=byId;
+  datos.moviles=moviles.filter(function(m){return m.id!==SALA_ID&&!esStmg(m.id);});   // las estaciones del STMG van en su propia vista
   datos.sala=sala?construirSala(sala):null;
+  // Alarmas de la vista STMG: sus estaciones y, aparte, el 52-01 de la Sala 12 (item propio, marcado stmg)
+  datos.stmgItems=moviles.filter(function(m){return esStmg(m.id);}).map(function(m){m.stmg=true;return m;});
+  if(sala)datos.stmgItems.push({id:SALA_ID,stmg:true,activa:sala.activa,comunica:sala.comunica,reles:sala.reles,
+    alertas:sala.reles.filter(function(r){return r.alerta&&alarmaStmg(SALA_ID,r.interruptor);})});
   // Perdida de suministro: la movil que cuelga de un alimentador de la Sala 12 que queda sin tension
   if(datos.sala){
     datos.sala.fd.forEach(function(f){
@@ -166,13 +177,18 @@ function construir(){
       // Solo cuentan las alarmas que causan ESTA perdida (el alimentador y, con la barra sin tension, los incoming):
       // una alarma sin reconocer de otro alimentador no debe dejar en rojo a una movil cuya perdida ya se reconocio
       var barra=datos.sala.bus===false,causa=[f.r].concat(barra?datos.sala.inc.map(function(x){return x.r;}):[]);
-      var pend=causa.some(function(r){return !!r&&r.alerta&&!acks[claveAlarma(datos.sala,r)];});
+      var pend=causa.some(function(r){return !!r&&r.alerta&&!acks[claveAlarma(datos.sala,r)];}),arriba=[];
+      // Sin alimentacion desde el STMG: tambien cuentan las alarmas de la ruta aguas arriba (Sala 1 52-02/52-18 y J02 a J05 de TP2 y TP1)
+      if(barra&&datos.sala.sinFeed)datos.stmgItems.forEach(function(it){
+        var ru=RUTA_ARRIBA[it.id];
+        if(ru)(it.alertas||[]).forEach(function(r){if(ru.indexOf(r.interruptor)<0)return;arriba.push(r);if(!acks[claveAlarma(it,r)])pend=true;});
+      });
       var desde=f.r&&f.est==="ABIERTO"?f.r.desde:null;
-      if(barra)datos.sala.inc.forEach(function(x){if(x.r&&x.r.desde&&(!desde||x.r.desde.getTime()>desde.getTime()))desde=x.r.desde;});
+      if(barra)datos.sala.inc.map(function(x){return x.r;}).concat(arriba).forEach(function(r){if(r&&r.desde&&(!desde||r.desde.getTime()>desde.getTime()))desde=r.desde;});
       movilesDe(f.dest).forEach(function(id){
         var m=byId[id];
         if(!m||m.id===SALA_ID||!m.activa)return;
-        m.perdida={q:f.q,desde:desde,sinAck:pend,barra:barra};
+        m.perdida={q:f.q,desde:desde,sinAck:pend,barra:barra,stmg:barra&&datos.sala.sinFeed};
         m.e23=false;m.e69=false;
       });
     });
@@ -185,14 +201,48 @@ function construir(){
   datos.moviles.forEach(function(m){if(cmpSel.m[m.id]===undefined)cmpSel.m[m.id]=m.activa;});
 }
 function movilesDe(txt){var out=[],re=/SEM\s*(\d+)/gi,m;while((m=re.exec(txt||""))){var id="SEM "+m[1];if(out.indexOf(id)<0)out.push(id);}return out;}
+/* ====================== Alimentación desde la Sala 1 ======================
+   La energía entra por la Sala 1 y baja: Sala 1 52-02 / 52-18 -> TP2 -> TP1 -> Sala 12 -> (EM por el 52-01 y Loop Mina por
+   los alimentadores). Si se abren el 52-02 y el 52-18, todo el STMG y la mina quedan sin energía.
+   Cada tramo vale true (energizado), false (sin tensión) o null (sin dato). Solo un tramo CONFIRMADO sin tensión corta la
+   propagación: sin dato aguas arriba (relés pendientes o sin comunicación) mandan los interruptores, como antes.
+   La barra de la Sala 1 es el origen: se toma energizada (aguas arriba no se supervisa). */
+function cerDe(x){return x?(x.est==="CERRADO"?true:(x.est==="ABIERTO"?false:null)):null;}   // true cerrado, false abierto, null sin dato
+function releDe(m,q){return m?m.reles.filter(function(x){return x.interruptor===q;})[0]||null:null;}
+function cerQ(id,q){   // estado leído de un interruptor de cualquier estacion (null si no esta activo o no comunica)
+  var r=releDe((datos.byId||{})[id],q);
+  return r&&r.activo&&r.com?cerDe(r):null;
+}
+function aguasAbajo(orig,cer){return (orig===false||cer===false)?false:(cer===true?true:null);}
+function barraDe(lls){   // lls: [[tramo que llega, interruptor de llegada], ...]
+  var v=lls.map(function(l){return aguasAbajo(l[0],l[1]);});
+  return v.some(function(x){return x===true;})?true:((v.length&&v.every(function(x){return x===false;}))?false:null);
+}
+function alimentacion(){
+  var A={s1:true};
+  A.cabS1=[aguasAbajo(true,cerQ("Sala 1","52-02")),aguasAbajo(true,cerQ("Sala 1","52-18"))];
+  A.tp2=barraDe([[A.cabS1[0],cerQ("TP2","J02")],[A.cabS1[1],cerQ("TP2","J03")]]);
+  A.cabTP2=[aguasAbajo(A.tp2,cerQ("TP2","J04")),aguasAbajo(A.tp2,cerQ("TP2","J05"))];
+  A.tp1=barraDe([[A.cabTP2[0],cerQ("TP1","J02")],[A.cabTP2[1],cerQ("TP1","J03")]]);
+  A.cabTP1=[aguasAbajo(A.tp1,cerQ("TP1","J04")),aguasAbajo(A.tp1,cerQ("TP1","J05"))];
+  A.s12=barraDe([[A.cabTP1[0],cerQ(SALA_ID,"52-03")],[A.cabTP1[1],cerQ(SALA_ID,"52-05")]]);
+  A.cab01=aguasAbajo(A.s12,cerQ(SALA_ID,"52-01"));
+  A.em=barraDe([[A.cab01,cerQ("EM","J02")]]);
+  return A;
+}
 function construirSala(m){
-  function rel(q){return m.reles.filter(function(r){return r.interruptor===q;})[0]||null;}
-  function cer(r){return r?(r.est==="CERRADO"?true:(r.est==="ABIERTO"?false:null)):null;}
+  function rel(q){return releDe(m,q);}
+  var cer=cerDe;
   var S={id:SALA_ID,parron:"Topología general · 23 kV",reles:m.reles,alertas:m.alertas,activa:m.activa,comunica:m.comunica};
   S.inc=SALA_INC.map(function(q){var r=rel(q);return {q:q,r:r,est:r?r.est:null,iv:r?r.iMed:null,mod:r?(r.modelo||""):"L90"};});
   var a=cer(S.inc[0].r),b=cer(S.inc[1].r);
-  // El acoplador no tiene rele: se considera siempre cerrado (barra unica)
-  S.bus=(a===true||b===true)?true:((a===false&&b===false)?false:null);
+  // El acoplador no tiene rele: se considera siempre cerrado (barra unica). La barra se energiza si una llegada cierra y
+  // su cable desde TP1 tiene tension (ver alimentacion()); sinFeed = sin tension por falta de alimentacion aguas arriba
+  S.busInc=(a===true||b===true)?true:((a===false&&b===false)?false:null);
+  S.alim=alimentacion();
+  S.bus=S.alim.s12;
+  S.feed=S.alim.cabTP1;
+  S.sinFeed=S.bus===false&&S.busInc!==false;
   S.fd=SALA_FD.map(function(q){
     var r=rel(q),c=cer(r),en=(c===false||S.bus===false)?false:((c===true&&S.bus===true)?true:null);
     return {q:q,r:r,est:r?r.est:null,en:en,iv:r?r.iMed:null,dest:r?(r.alimenta||""):""};
@@ -201,6 +251,255 @@ function construirSala(m){
   S.v=vs.length?Math.max.apply(null,vs):null;   // la mayor lectura: un alimentador abierto lee 0 V y no debe bajar el promedio
   S.e23=S.bus;
   return S;
+}
+
+/* ====================== STMG: unilineal interconectado (solo estados de interruptores) ======================
+   Dos circuitos en paralelo (el k-esimo interruptor de salida de una estacion llega al k-esimo de llegada de la siguiente):
+     A: Sala 1 52-02 -> TP2 J02 / J04 -> TP1 J02 / J04 -> Sala 12 52-03
+     B: Sala 1 52-18 -> TP2 J03 / J05 -> TP1 J03 / J05 -> Sala 12 52-05
+     Sala 12 52-01 -> EM J02 (Estacion Motriz)
+   TP2, TP1 y EM: seccion 1 (J01 a J06) -> J07 seccionador (CI11 "89B-J7" del 850 de J08/J09; sin dato se toma cerrado) -> J08 y J09 en PARALELO
+   (J09 normalmente cerrado; J08 respaldo normalmente abierto, se cierra si falla J09) -> seccion 2 (motores J10 a J13 y puesta a tierra J14).
+   Sala 12: barra 1 (52-01, 52-03) -> acoplador 52-04 (sin rele: cerrado) -> barra 2 (52-05 a 52-10).
+   Confirmado con los unilineales as built 1001-04-ID-CI-006-0125/0123/0121-E-DW-00001 (TP2, TP1 y EM).
+   En la base SUMELEC las celdas J se llaman 52-E1 a 52-E14 (Jnn = 52-Enn). Cada estacion toma sus reles de
+   BD_Moviles.csv (columna movil = bd, columna interruptor = el nombre de la lista). Un interruptor sin fila «activo» se
+   dibuja «pendiente de integrar». mod = rele segun el inventario (se reemplaza por el de la BD). */
+function celdasSTMG(est){   // est: "TP2", "TP1" o "EM". Relés: J02 a J06 L90; J01 y J08 a J14 850 (J08 y J09 comparten un 850, que también trae el estado de J07)
+  var em=est==="EM";
+  return [{q:"J01",f:"SS/AA",t:"aux",mod:"850"},
+    {q:"J02",f:em?"Llegada desde Sala 12":"Llegada 52-02",t:"lleg",mod:"L90"},
+    {q:"J03",f:em?"Reserva":"Llegada 52-18",t:em?"libre":"lleg",mod:"L90"},
+    {q:"J04",f:em?"Reserva":"Salida 52-02",t:em?"libre":"sal",mod:"L90"},
+    {q:"J05",f:em?"Reserva":"Salida 52-18",t:em?"libre":"sal",mod:"L90"},
+    {q:"J06",f:em?"Reserva":(est==="TP1"?"Hotel Mina AUX":"Reserva"),t:est==="TP1"?"sal":"libre",mod:"L90"},
+    {q:"J07",f:"Seccionador",t:"secc",mod:"850"},
+    {q:"J08",f:"Respaldo · NA",t:"acop",mod:"850"},{q:"J09",f:"Normal · NC",t:"acop",mod:"850"},
+    {q:"J10",f:"Motor 1",t:"motor",mod:"850"},{q:"J11",f:"Motor 2",t:"motor",mod:"850"},{q:"J12",f:"Motor 3",t:"motor",mod:"850"},
+    est==="TP2"?{q:"J13",f:"Reserva",t:"libre",mod:"850"}:{q:"J13",f:"Motor 4",t:"motor",mod:"850"},
+    {q:"J14",f:"Puesta a tierra",t:"tierra",mod:"850"}];
+}
+var CELDAS_S12=[{q:"52-01",f:"EM · Chancador 2",t:"sal",mod:"760"},{q:"52-03",f:"Llegada 1",t:"lleg",mod:"L90"},{q:"52-05",f:"Llegada 2",t:"lleg",mod:"L90"},
+  {q:"52-06",f:"Fondo Mina · SEM 1 y 3",t:"sal",mod:"760"},{q:"52-07",f:"Por definir",t:"sal",mod:"760"},{q:"52-08",f:"Por definir",t:"sal",mod:"760"},
+  {q:"52-09",f:"SEM 7",t:"sal",mod:"760"},{q:"52-10",f:"Loop SEM 2, 5 y 6",t:"sal",mod:"760"}];
+var STMG_RUTA=[
+  {id:"Sala 1",nombre:"Sala 1",rol:"Origen",bd:"Sala 1",entra:[],sale:["52-02","52-18"]},
+  {id:"TP2",nombre:"TP2",rol:"Estación de paso · correa CV 007",bd:"TP2",entra:["J02","J03"],sale:["J04","J05"],celdas:celdasSTMG("TP2")},
+  {id:"TP1",nombre:"TP1",rol:"Estación de paso · correa CV 006",bd:"TP1",entra:["J02","J03"],sale:["J04","J05"],celdas:celdasSTMG("TP1")},
+  {id:"Sala 12",nombre:"Sala 12",rol:"Barra 23 kV · acoplador 52-04",bd:SALA_ID,entra:SALA_INC,sale:["52-01"],celdas:CELDAS_S12},
+  {id:"EM",nombre:"EM",rol:"Estación Motriz · correa CV 005",bd:"EM",entra:["J02"],sale:[],celdas:celdasSTMG("EM")}
+];
+function esStmg(id){return STMG_RUTA.some(function(e){return e.bd&&e.bd!==SALA_ID&&e.bd===id;});}
+var SALA_STMG=["52-01"];   // interruptores de la Sala 12 que pertenecen a la vista STMG (el 52-01 alimenta EM)
+function esEvStmg(e){return esStmg(e.movil)||(e.movil===SALA_ID&&SALA_STMG.indexOf(e.interruptor)>=0);}
+/* Interruptores del STMG que generan alarma al salir de su posicion normal: solo la ruta de alimentacion (llegadas y
+   salidas) y los acopladores J08/J09. Motores, SS/AA, Hotel Mina, reservas, J07 y J14 solo van al registro de maniobras. */
+var STMG_ALARMA={},RUTA_ARRIBA={};   // se derivan de STMG_RUTA: llegadas, salidas y acopladores de cada estacion
+STMG_RUTA.forEach(function(e,i){
+  if(e.bd===SALA_ID)return;   // en la Sala 12 solo el 52-01 es del STMG (SALA_STMG); sus incoming alarman en el Loop Mina
+  var ac=(e.celdas||[]).filter(function(c){return c.t==="acop";}).map(function(c){return c.q;});
+  STMG_ALARMA[e.bd]=e.entra.concat(e.sale,ac);
+  if(i<STMG_RUTA.map(function(x){return x.bd;}).indexOf(SALA_ID))RUTA_ARRIBA[e.bd]=e.entra.concat(e.sale);   // Sala 1, TP2 y TP1
+});
+STMG_ALARMA[SALA_ID]=SALA_STMG;
+function alarmaStmg(id,q){var l=STMG_ALARMA[id];return !!l&&l.indexOf(q)>=0;}
+var vista="loop";
+try{if(localStorage.getItem("siro_vista")==="stmg")vista="stmg";}catch(e){}
+function setVista(v){
+  vista=v==="stmg"?"stmg":"loop";
+  try{localStorage.setItem("siro_vista",vista);}catch(e){}
+  document.body.classList.toggle("v-stmg",vista==="stmg");
+  [].slice.call(document.querySelectorAll("#vtabs .vt")).forEach(function(b){var on=b.getAttribute("data-vista")===vista;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false");});
+  el("h1t").textContent=vista==="stmg"?"STMG":"Loop Mina";
+  el("h1s").textContent=vista==="stmg"?"Sala 1 · TP2 · TP1 · Sala 12 · EM · estados de interruptores en solo lectura":"SEM 1 a SEM 7 y Sala 12 · supervisión en solo lectura";
+  if(vista!=="stmg")sigGraf="";
+  el("kvistalb").textContent=vista==="stmg"?"Ver Loop Mina":"Ver STMG";
+  if(datos.stmgItems)render();   // con datos: redibuja la vista elegida (KPIs y barra del modo pantalla de esa vista)
+}
+function stmgEstaciones(){
+  var by=datos.byId||{};
+  return STMG_RUTA.map(function(e){
+    var src=e.bd?by[e.bd]:null,reles=src?src.reles:[],cfg={};
+    (e.celdas||[]).forEach(function(c){cfg[c.q]=c;});
+    var memo={};
+    function it(q){
+      if(memo[q])return memo[q];
+      var r=reles.filter(function(x){return x.interruptor===q;})[0]||null,c=cfg[q]||{};
+      return memo[q]={q:q,etq:r?nomKv(r.etiqueta||q):q,f:c.f||"",t:c.t||"",r:r,pend:!r||!r.activo,est:r&&r.activo&&r.com?r.est:null,mod:r&&r.modelo?r.modelo:(c.mod||""),
+        al:!!r&&r.activo&&alarmaStmg(e.bd,q)&&sinAckDe({id:e.bd},r)};   // alarma sin reconocer (solo los interruptores de STMG_ALARMA)
+    }
+    var celdas=(e.celdas||[]).map(function(c){return it(c.q);});
+    return {e:e,ent:e.entra.map(it),sal:e.sale.map(it),celdas:celdas,todos:celdas.length?celdas:e.sale.map(it)};   // todos: cada interruptor una vez
+  });
+}
+function stmgEst(x){return x.pend?"pendiente":(x.est?x.est.toLowerCase():"sin com.");}
+function stmgBcls(x){if(x.pend)return "ub p";if(!x.est)return "ub n";return (x.est==="CERRADO"?"ub c":"ub o")+(x.al?" al":"");}
+function stmgEcls(x){return "ax"+(x&&x.al?" al":"");}   // texto del estado: rojo si el interruptor tiene una alarma sin reconocer
+function stmgLn(x1,y1,x2,y2,c){return '<line class="ul'+(c?" "+c:"")+'" x1="'+(+x1).toFixed(1)+'" y1="'+y1+'" x2="'+(+x2).toFixed(1)+'" y2="'+y2+'"/>';}
+var stmgCer=cerDe;
+function stmgTit(x){return esc(x.q+(x.f?" · "+x.f:"")+(/^J\d\d$/.test(x.q)?" (52-E"+(+x.q.substr(1))+")":"")+" · "+(x.pend?"pendiente de integrar":(x.est?x.est.toLowerCase():"sin comunicación")));}
+/* Barras de TP2, TP1 o EM: la seccion 1 viene de alimentacion() (llegada cerrada con su cable energizado desde la Sala 1);
+   J07 (850 de J08/J09) se toma cerrado salvo que se lea abierto; la seccion 2 se energiza si ademas cierra J08 o J09 (en paralelo) */
+function stmgBarras(st,izq){
+  var sc=st.celdas.filter(function(c){return c.t==="secc";})[0],scAb=!!sc&&stmgCer(sc)===false;
+  var nodo=izq===false||scAb?false:(izq===true?true:null);
+  var ac=st.celdas.filter(function(c){return c.t==="acop";}),der=null;
+  if(nodo===false)der=false;
+  else if(nodo===true&&ac.some(function(c){return stmgCer(c)===true;}))der=true;
+  else if(ac.length&&ac.every(function(c){return stmgCer(c)===false;}))der=false;
+  return {izq:izq,nodo:nodo,der:der};
+}
+function stmgBc(b){return b===true?"e":(b===false?"":"p");}
+/* Unilineal interconectado del STMG (un solo SVG). Cada estacion es una barra; las llegadas entran por arriba y el
+   resto de las celdas cuelga abajo. Los cables de salida bajan por un canal y entran a la estacion siguiente:
+   Sala 1 -> TP2 -> TP1 -> Sala 12 (centrada) -> EM. La energizacion de cada barra sale de alimentacion() (la energia
+   baja desde la Sala 1); los tramos se pintan teal si el interruptor de origen esta cerrado y su barra energizada,
+   gris punteado si falta el dato (pendiente de integrar). */
+function stmgDiagrama(L){
+  var W=1660,H=984,S=datos.sala,s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Unilineal del STMG: Sala 1, TP2, TP1, Sala 12 y EM">';
+  var by={};L.forEach(function(st){by[st.e.id]=st;});
+  var S1=by["Sala 1"],T2=by["TP2"],T1=by["TP1"],SD=by["Sala 12"],EM=by["EM"];
+  var Y={S1:58,TP2:206,TP1:416,S12:626,EM:846};   // separacion compacta: el unilineal completo entra en la pantalla de sala
+  function X(q){var n=+q.substr(1);return n<=6?200+(n-1)*92:(n===7?752:(n<=9?842:960+(n-10)*92));}
+  var B0=150,B1=1366,XJ={sc:752,a:812,p:842,b:872};   // barras de TP2, TP1 y EM; seccionador y ramas en paralelo
+  var XS={"52-01":390,"52-03":490,"52-04":580,"52-05":670,"52-06":760,"52-07":850,"52-08":940,"52-09":1030,"52-10":1120},XS0=340,XS1=1170;
+  function busCls(b){return "bus "+stmgBc(b);}
+  function lin(it,bus){return it.pend?"p":((stmgCer(it)===true&&bus===true)?"e":"");}   // tramo aguas abajo de un interruptor
+  function rect(it,x,y,w){w=w||16;return '<rect class="'+stmgBcls(it)+'" x="'+(x-w/2)+'" y="'+(y-w/2)+'" width="'+w+'" height="'+w+'"><title>'+stmgTit(it)+'</title></rect>';}
+  function txt(x,y,t,cls,anc,fs){return '<text class="'+cls+'" x="'+x+'" y="'+y+'"'+(fs?' font-size="'+fs+'"':'')+(anc?' text-anchor="'+anc+'"':'')+'>'+esc(t)+'</text>';}
+  function etq(it,x,y,lado){   // nombre, funcion y estado al lado del interruptor ("i" a la izquierda, "d" a la derecha)
+    var a=lado==="i"?"end":"start",xx=lado==="i"?x-14:x+14;
+    return txt(xx,y-4,it.etq,"tg",a,13)+(it.f?txt(xx,y+9,it.f,"ax",a,10.5):"")+txt(xx,y+(it.f?22:9),(it.mod?it.mod+" · ":"")+stmgEst(it),stmgEcls(it),a,10);
+  }
+  function titulo(x,yb,nom,sub){   // columna de titulos: nombre a la altura de la barra y rol debajo
+    var p=String(sub||"").split(" · ");
+    return txt(x,yb+7,nom,"tg st","",22)+p.map(function(t,i){return txt(x,yb+25+i*14,t,"ax","",11);}).join("");
+  }
+  /* celda que cuelga de la barra: interruptor, simbolo de la carga y etiquetas debajo */
+  function abajo(c,x,yb,bus){
+    var eb=lin(c,bus),y1=yb+34,y2=yb+62,o=stmgLn(x,yb,x,y1-8,stmgBc(bus))+rect(c,x,y1);
+    if(c.t!=="libre")o+=stmgLn(x,y1+8,x,y2,eb);
+    if(c.t==="sal")o+='<path class="ld'+(eb==="e"?" e":"")+'" d="M'+(x-5)+' '+y2+'H'+(x+5)+'L'+x+' '+(y2+8)+'Z"/>';
+    else if(c.t==="motor")o+='<circle class="ld'+(eb==="e"?" e":"")+'" cx="'+x+'" cy="'+(y2+9)+'" r="9"/>'+txt(x,y2+13,"M","ax","middle",10);
+    else if(c.t==="tierra")o+='<path class="ld" d="M'+(x-8)+' '+y2+'H'+(x+8)+'M'+(x-5)+' '+(y2+4)+'H'+(x+5)+'M'+(x-2)+' '+(y2+8)+'H'+(x+2)+'"/>';
+    else if(c.t==="aux")o+='<circle class="ld'+(eb==="e"?" e":"")+'" cx="'+x+'" cy="'+(y2+5)+'" r="5"/><circle class="ld'+(eb==="e"?" e":"")+'" cx="'+x+'" cy="'+(y2+12)+'" r="5"/>';
+    return o+txt(x,y2+38,c.etq,"tg","middle",13)+txt(x,y2+51,c.f,"ax","middle",10.5)+txt(x,y2+64,(c.mod?c.mod+" · ":"")+stmgEst(c),stmgEcls(c),"middle",10);
+  }
+  /* salida que sigue por un cable hacia otra estacion: solo el interruptor y sus etiquetas a la derecha */
+  function salida(c,x,yb,bus){return stmgLn(x,yb,x,yb+26,stmgBc(bus))+rect(c,x,yb+34)+etq(c,x,yb+40,"d");}
+  /* TP2, TP1 o EM */
+  function estacion(st,yb,izq){
+    var b=stmgBarras(st,izq),o="",sc=st.celdas.filter(function(c){return c.t==="secc";})[0],ac=st.celdas.filter(function(c){return c.t==="acop";});
+    o+=stmgLn(B0,yb,XJ.sc-12,yb,busCls(b.izq));
+    // J07 seccionador en la barra (dos bornes y la cuchilla: horizontal si esta cerrado o sin dato, levantada si se lee abierto)
+    var scAb=!!sc&&stmgCer(sc)===false,cs=stmgBc(b.nodo),ci=stmgBc(b.izq);
+    o+='<g><title>'+(sc?stmgTit(sc):esc("J07 · seccionador"))+(sc&&sc.pend?esc(" (sin dato: se toma cerrado)"):"")+'</title><circle class="ld'+(ci==="e"?" e":"")+'" cx="'+(XJ.sc-10)+'" cy="'+yb+'" r="3"/><circle class="ld'+(cs==="e"?" e":"")+'" cx="'+(XJ.sc+10)+'" cy="'+yb+'" r="3"/>'+(scAb?stmgLn(XJ.sc-7,yb,XJ.sc+5,yb-11,ci):stmgLn(XJ.sc-7,yb,XJ.sc+7,yb-1,cs))+'</g>';
+    o+=txt(XJ.sc,yb-14,"J07","tg","middle",12)+txt(XJ.sc,yb+20,"seccionador","ax","middle",10)+txt(XJ.sc,yb+32,(sc&&sc.mod?sc.mod+" · ":"")+(sc?stmgEst(sc):"sin dato"),"ax","middle",10);
+    // J08 y J09 en paralelo entre el seccionador y la seccion 2
+    o+=stmgLn(XJ.sc+13,yb,XJ.a,yb,busCls(b.nodo))+stmgLn(XJ.a,yb-22,XJ.a,yb+22,busCls(b.nodo))+stmgLn(XJ.b,yb-22,XJ.b,yb+22,busCls(b.der))+stmgLn(XJ.b,yb,B1,yb,busCls(b.der));
+    ac.forEach(function(c,k){
+      var y=k?yb+22:yb-22,cr=lin(c,b.nodo);
+      o+=stmgLn(XJ.a,y,XJ.p-9,y,stmgBc(b.nodo))+rect(c,XJ.p,y,16)+stmgLn(XJ.p+9,y,XJ.b,y,cr);
+      var nm=c.q+" · "+(k?"NC":"NA");
+      o+=k?txt(XJ.p,y+24,nm,"tg","middle",12)+txt(XJ.p,y+36,stmgEst(c),stmgEcls(c),"middle",10):txt(XJ.p,y-26,nm,"tg","middle",12)+txt(XJ.p,y-14,stmgEst(c),stmgEcls(c),"middle",10);
+    });
+    o+=txt(B0+4,yb-8,"Sección 1","ax","",10)+txt(B1-4,yb-8,"Sección 2 · motores","ax","end",10);
+    st.celdas.forEach(function(c){
+      if(c.t==="acop"||c.t==="lleg"||c.t==="secc"||(c.t==="sal"&&(c.q==="J04"||c.q==="J05")))return;   // en la barra, arriba o con su cable
+      o+=abajo(c,X(c.q),yb,+c.q.substr(1)>9?b.der:b.izq);
+    });
+    return {o:o,b:b};
+  }
+  function cel(st,q){return st.celdas.filter(function(c){return c.q===q;})[0];}
+  /* llegada (arriba de la barra) alimentada por un cable de color cc */
+  function llegada(it,x,yb,cc,lado,bus){
+    var y=yb-38,eb=it.pend?"p":((stmgCer(it)===true&&(cc==="e"||bus===true))?"e":"");
+    return stmgLn(x,y+8,x,yb,eb)+rect(it,x,y)+etq(it,x,y,lado);
+  }
+  /* cable ortogonal: baja desde (x1,y1) hasta yc, cruza a x2 y baja hasta y2 */
+  function cable(x1,y1,yc,x2,y2,c){return '<path class="ul'+(c?" "+c:"")+'" d="M'+x1+' '+y1+'V'+yc+'H'+x2+'V'+y2+'" fill="none"/>';}
+
+  var A=S&&S.alim?S.alim:alimentacion();
+  var t2=estacion(T2,Y.TP2,A.tp2),t1=estacion(T1,Y.TP1,A.tp1),em=estacion(EM,Y.EM,A.em),sb=A.s12;
+  /* ---- Sala 1 (origen, se toma energizada): barra corta y salidas 52-02 / 52-18 ---- */
+  var s1bus=A.s1;
+  s+=titulo(24,Y.S1,"Sala 1","Origen · línea 23 kV")+'<g><title>Sala 1 · barra de origen: se toma energizada (aguas arriba no se supervisa)</title>'+stmgLn(X("J02")-50,Y.S1,X("J03")+50,Y.S1,busCls(s1bus))+'</g>';
+  S1.sal.forEach(function(it,k){
+    var x=k?X("J03"):X("J02"),c=lin(it,s1bus);
+    s+=stmgLn(x,Y.S1,x,Y.S1+26,stmgBc(s1bus))+rect(it,x,Y.S1+34)+etq(it,x,Y.S1+34,k?"d":"i")+stmgLn(x,Y.S1+42,x,Y.TP2-46,c);
+    s+=llegada(cel(T2,k?"J03":"J02"),x,Y.TP2,c,k?"d":"i",t2.b.izq);
+  });
+  /* ---- TP2 y su salida a TP1 (J05 cruza mas abajo para no cortar el cable de J04) ---- */
+  s+=titulo(24,Y.TP2,"TP2",T2.e.rol)+t2.o;
+  [["J04","J02",Y.TP2+134],["J05","J03",Y.TP2+146]].forEach(function(p,k){
+    var o=cel(T2,p[0]),c=lin(o,t2.b.izq);
+    s+=salida(o,X(p[0]),Y.TP2,t2.b.izq)+cable(X(p[0]),Y.TP2+42,p[2],X(p[1]),Y.TP1-46,c)+llegada(cel(T1,p[1]),X(p[1]),Y.TP1,c,k?"d":"i",t1.b.izq);
+  });
+  /* ---- TP1 y su salida a la Sala 12 ---- */
+  s+=titulo(24,Y.TP1,"TP1",T1.e.rol)+t1.o;
+  [["J04","52-03",Y.TP1+134,"i"],["J05","52-05",Y.TP1+146,"d"]].forEach(function(p){
+    var o=cel(T1,p[0]),c=lin(o,t1.b.izq);
+    s+=salida(o,X(p[0]),Y.TP1,t1.b.izq)+cable(X(p[0]),Y.TP1+42,p[2],XS[p[1]],Y.S12-46,c)+llegada(cel(SD,p[1]),XS[p[1]],Y.S12,c,p[3],sb);
+  });
+  /* ---- Sala 12 (centrada): barra 1, acoplador 52-04, barra 2 ---- */
+  s+=titulo(24,Y.S12,"Sala 12",SD.e.rol);
+  s+=stmgLn(XS0,Y.S12,XS["52-04"]-10,Y.S12,busCls(sb))+stmgLn(XS["52-04"]+10,Y.S12,XS1,Y.S12,busCls(sb));
+  s+='<rect class="ub c" x="'+(XS["52-04"]-9)+'" y="'+(Y.S12-9)+'" width="18" height="18"><title>52-04 · acoplador · sin relé: se muestra siempre cerrado</title></rect>';
+  s+=txt(XS["52-04"],Y.S12-15,"52-04","tg","middle",12)+txt(XS["52-04"],Y.S12+24,"acoplador","ax","middle",10);
+  s+=txt(XS0+4,Y.S12-8,"Barra 1","ax","",10)+txt(XS1-4,Y.S12-8,"Barra 2","ax","end",10);
+  SD.celdas.forEach(function(c){if(c.t==="sal"&&c.q!=="52-01")s+=abajo(c,XS[c.q],Y.S12,sb);});
+  var f1=cel(SD,"52-01"),cf=lin(f1,sb);
+  s+=salida(f1,XS["52-01"],Y.S12,sb)+cable(XS["52-01"],Y.S12+42,Y.S12+150,X("J02"),Y.EM-46,cf)+llegada(cel(EM,"J02"),X("J02"),Y.EM,cf,"i",em.b.izq);
+  /* ---- EM ---- */
+  s+=titulo(24,Y.EM,"EM",EM.e.rol)+em.o;
+  /* ---- resumen por estacion (a la derecha de cada barra) ---- */
+  function fila(y,a,b,cl){return txt(1392,y,a,"ax","",11)+txt(1476,y,b,"tg"+(cl?" "+cl:""),"",13.5);}
+  function filaBarra(y,b){return fila(y,"Barra",b===true?"energizada":(b===false?"sin tensión":"sin datos"),b===true?"on":"");}
+  function resumen(st,b,y){
+    var mot=st.celdas.filter(function(c){return c.t==="motor";}),con=mot.filter(function(c){return !c.pend&&c.est;}),on=mot.filter(function(c){return c.est==="CERRADO";});
+    var ac=st.celdas.filter(function(c){return c.t==="acop";}),acTxt=ac.some(function(c){return c.pend;})?"pendiente":ac.map(function(c){return c.q+" "+stmgEst(c);}).join(" · ");
+    return '<g class="srs">'+filaBarra(y-14,b.izq)+
+      fila(y+6,"Motores",!con.length?"pendiente":(b.der===false?"sección 2 sin tensión":on.length+" de "+mot.length+" en servicio"))+fila(y+26,"J08 / J09",acTxt)+'</g>';
+  }
+  var al=SD.celdas.filter(function(c){return c.t==="sal";}),alOk=al.filter(function(c){return !c.pend&&c.est;}),alOn=al.filter(function(c){return c.est==="CERRADO";});
+  var ll=SD.celdas.filter(function(c){return c.t==="lleg";}),llOn=ll.filter(function(c){return c.est==="CERRADO";});
+  s+=resumen(T2,t2.b,Y.TP2)+resumen(T1,t1.b,Y.TP1)+resumen(EM,em.b,Y.EM);
+  s+='<g class="srs">'+filaBarra(Y.S12-14,sb)+fila(Y.S12+6,"Llegadas",llOn.length+" de "+ll.length+" cerradas")+fila(Y.S12+26,"Alimentadores",alOk.length?alOn.length+" de "+al.length+" cerrados":"pendiente")+'</g>';
+  return s+'</svg>';
+}
+/* Registro de maniobras del STMG (solo sus eventos; el Loop Mina tiene el suyo) */
+function stmgRegistro(L){
+  var info={};
+  L.forEach(function(st){st.todos.forEach(function(c){info[st.e.bd+"|"+c.q]={est:st.e.nombre,f:c.f};});});
+  var ev=(datos.eventosStmg||[]).slice().sort(function(a,b){return a.fecha_hora<b.fecha_hora?-1:1;}),fin=finesManiobras(ev);
+  var rows=ev.slice().reverse().slice(0,200).map(function(e){
+    var k=e.movil+"|"+e.interruptor,x=info[k]||{est:e.movil,f:""},nor=normalDe(e.movil,e.interruptor),d=fechaDe(e.fecha_hora),dur=durFuera(e,nor,fin);
+    var f=fin[e.fecha_hora+"|"+k],fuera=e.a!==nor;
+    // Alarma: solo los interruptores de STMG_ALARMA al salir de su posicion normal
+    var alc='<span class="dim">—</span>';
+    if(fuera&&alarmaStmg(e.movil,e.interruptor)){
+      var ak=reconocimientoDe(e.movil,e.interruptor,e.fecha_hora);
+      alc=ak?'Reconocida · '+esc(ak.por)+' · '+esc(ak.hora):(f?'<span class="dim">No reconocida</span>':'<b class="ale">Sin reconocer</b>');
+    }
+    return '<tr><td class="mono num">'+(d?fh(d):esc(e.fecha_hora))+'</td><td>'+esc(x.est)+'</td><td><b>'+esc(e.interruptor)+'</b>'+(x.f?' <span class="dim">'+esc(x.f)+'</span>':'')+'</td><td>'+cambioTxt(e.de,e.a)+'</td><td class="num">'+dur+'</td><td>'+alc+'</td></tr>';
+  }).join("");
+  var ce=cadaEstado();
+  return '<div class="sechead stmgreg"><div><h2>Registro de maniobras · STMG</h2><span class="help">Solo Sala 1, TP2, TP1, EM y el 52-01 de la Sala 12 (las maniobras de las SEM están en Loop Mina). Hasta 7 días; consulta cada '+ce+' s. Generan alarma solo la ruta de alimentación (Sala 1 52-02 y 52-18, J02 a J05, Sala 12 52-01, EM J02) y los acopladores J08/J09; el resto solo queda registrado.</span></div></div>'+
+    '<div class="tablewrap h7 stmgtbl" tabindex="0" role="region" aria-label="Registro de maniobras del STMG"><table><thead><tr><th>Fecha y hora</th><th>Estación</th><th>Interruptor</th><th>Cambio</th><th>Tiempo fuera de su posición normal</th><th>Alarma</th></tr></thead><tbody>'+
+    (rows||'<tr class="empty"><td colspan="6">Sin maniobras registradas en el STMG. Cada apertura o cierre de sus interruptores aparecerá aquí cuando sus relés estén integrados.</td></tr>')+'</tbody></table></div>';
+}
+function pintarStmg(){
+  var c=el("stmg");if(!c||vista!=="stmg")return;
+  var L=stmgEstaciones(),pend=L.filter(function(st){return st.celdas.length&&st.celdas.every(function(x){return x.pend;});}).map(function(st){return st.e.nombre;});
+  var al=[];
+  L.forEach(function(st){st.todos.forEach(function(x){if(x.al)al.push({h:notaAlerta({id:st.e.bd},x.r,st.e.nombre+" "+x.q+(x.f?" ("+x.f+")":""))});});});
+  if(!el("stmgd")){c.innerHTML='<div id="stmgd"></div><div id="stmgr"></div>';}
+  ponerHtml(el("stmgd"),(al.length?'<div class="stmgal" role="alert">'+al.map(function(a){return a.h;}).join("")+'</div>':'')+'<div class="se stmgc'+(al.length?" al nr":"")+'"><div class="uv">'+stmgDiagrama(L)+'</div>'+
+    (pend.length?'<p class="sn">'+esc(pend.join(", "))+': relés cargados en BD_Moviles.csv como «pendiente». Verificar la entrada del 52a con el diagnóstico (-Movil "TP2", "TP1" o "EM") y cambiarlos a «activo».</p>':'')+'</div>');
+  // el registro se reescribe solo si cambio y conserva el desplazamiento de su tabla (el texto «en curso» cambia cada minuto)
+  var tw=c.querySelector(".stmgtbl"),top0=tw?tw.scrollTop:0;
+  ponerHtml(el("stmgr"),stmgRegistro(L));
+  tw=c.querySelector(".stmgtbl");if(tw&&tw.scrollTop!==top0)tw.scrollTop=top0;
 }
 
 /* ====================== Alarmas ====================== */
@@ -219,6 +518,11 @@ function alertasSinAck(m){if(mantOn())return [];return (m.alertas||[]).filter(fu
 function sinAckDe(m,r){return !mantOn()&&!!r&&r.alerta&&!acks[claveAlarma(m,r)];}
 function perdSinAck(m){return !mantOn()&&!!m.perdida&&m.perdida.sinAck;}
 function todosItems(){return datos.moviles.concat(datos.sala?[datos.sala]:[]);}
+function stmgItems(){return datos.stmgItems||[];}
+function itemsVista(){return vista==="stmg"?stmgItems():todosItems();}   // «Reconocer todas» y la barra del modo pantalla actuan sobre la vista visible
+function nSinAck(l){var n=0;l.forEach(function(m){n+=alertasSinAck(m).length;});return n;}
+function itemsAck(clave){return clave==="*"?itemsVista():todosItems().concat(stmgItems());}   // el dialogo y el registro usan la misma lista
+function coincideAck(clave,m,k){return clave==="*"||clave===k||(clave==="SALA"&&m.id===SALA_ID&&!m.stmg);}
 var avisoHasta=0;
 function avisar(txt){var b=el("banner");b.style.display="";b.className="notif err";b.innerHTML=IC_ERR+'<div><span>'+esc(txt)+'</span></div>';avisoHasta=ahoraMs()+12000;}
 function post(url,cuerpo,cb){
@@ -250,8 +554,8 @@ function cerrarDlg(){var d=el("dlg");if(!d)return;d.parentNode.removeChild(d);if
 function descAlarma(m,r){return (m.id===SALA_ID?"Sala 12":m.id)+" · "+etqDe(r)+" "+(r.est||"").toLowerCase()+(r.desde?" desde "+hhmm(r.desde):"");}
 function reconocer(clave){
   var lista=[];
-  todosItems().forEach(function(m){alertasSinAck(m).forEach(function(r){
-    var k=claveAlarma(m,r);if((clave==="*")||(clave===k)||(clave==="SALA"&&m.id===SALA_ID))lista.push(descAlarma(m,r));
+  itemsAck(clave).forEach(function(m){alertasSinAck(m).forEach(function(r){
+    var k=claveAlarma(m,r);if(coincideAck(clave,m,k))lista.push(descAlarma(m,r));
   });});
   if(!lista.length)return;
   dialogo({tit:lista.length===1?"¿Reconocer la alarma?":"¿Reconocer "+lista.length+" alarmas?",
@@ -261,8 +565,8 @@ function reconocer(clave){
 }
 function reconocerYa(clave){
   var por="Sala de control",pendientes=[],ahora=new Date(),hora=ddmm(ahora)+" "+hhmmss(ahora);
-  todosItems().forEach(function(m){(m.alertas||[]).forEach(function(r){
-    var k=claveAlarma(m,r),propia=(clave==="*")||(clave===k)||(clave==="SALA"&&m.id===SALA_ID);
+  itemsAck(clave).forEach(function(m){(m.alertas||[]).forEach(function(r){
+    var k=claveAlarma(m,r),propia=coincideAck(clave,m,k);
     if(propia&&!acks[k])pendientes.push({k:k,movil:m.id,interruptor:r.interruptor,desde:r.fast?r.fast.desde:""});
   });});
   pendientes.forEach(function(p){
@@ -327,6 +631,7 @@ function setKiosk(on){
 }
 el("kio").onclick=function(){setKiosk(!kioskOn);};
 el("kexit").onclick=function(){setKiosk(false);};
+el("kvista").onclick=function(){setVista(vista==="stmg"?"loop":"stmg");};
 el("kack").onclick=function(){reconocer("*");};
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&kioskOn)setKiosk(false);});
 document.addEventListener("fullscreenchange",function(){if(kioskOn&&!document.fullscreenElement)setKiosk(false);});
@@ -347,10 +652,14 @@ function edad(m){
   var fe=m.main&&m.main.fast&&fechaDe(m.main.fast.consulta);
   return '<div class="age"><span class="dot" style="background:'+dot+'"></span>'+txt+(fe?" · estados hace "+haceTxt(ahora-fe.getTime()):" · sin estado rápido")+'</div>';
 }
-function notaAlerta(m,r){
+/* Texto de una perdida de suministro (tarjeta y detalle): conIncoming agrega «(incoming abiertos)» cuando corresponde */
+function perdTxt(p,conIncoming){
+  return (p.barra?(p.stmg?'Sin alimentación desde la Sala 1 (STMG): barra de 23 kV de la Sala 12 sin tensión':'Barra de 23 kV de la Sala 12 sin tensión'+(conIncoming?' (incoming abiertos)':'')):'Alimentador '+esc(p.q)+' de la Sala 12 sin tensión')+(p.desde?' · desde '+cuando(p.desde):'');
+}
+function notaAlerta(m,r,titulo){   // titulo: nombre propio (vista STMG); ahi la posicion normal se muestra siempre
   var nom=r.interruptor==="52-00"?"Interruptor":(r.interruptor==="52-01"?"General 6,9 kV":"Alimentador");
   var cu="desde "+cuando(r.desde)+(r.desde?" (hace "+haceTxt(ahoraMs()-r.desde.getTime())+")":"");
-  return '<div class="note err">'+IC_ERR+'<div class="nt"><b>'+nom+' '+esc(etqDe(r))+' '+esc((r.est||"").toLowerCase())+'</b><span>'+cu+(r.normal!=="CERRADO"?" · normal: "+esc(r.normal.toLowerCase()):"")+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(m,r))+'">Reconocer</button></div>';
+  return '<div class="note err">'+IC_ERR+'<div class="nt"><b>'+esc(titulo||(nom+' '+etqDe(r)))+' '+esc((r.est||"").toLowerCase())+'</b><span>'+cu+(titulo||r.normal!=="CERRADO"?" · normal: "+esc(r.normal.toLowerCase()):"")+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(m,r))+'">Reconocer</button></div>';
 }
 /* Franja superior de la tarjeta: el estado se lee de lejos sin leer etiquetas */
 function estCls(m){
@@ -361,7 +670,7 @@ function estCls(m){
 }
 /* ---- Series de las ultimas 24 h por movil (mini graficos, linea de tiempo y panel de detalle).
    Se calculan una vez por lectura completa nueva (histVer), no en cada refresco de 5 s. ---- */
-var histVer=0,histPrev=null,serieC={ver:-1,m:{}};
+var histVer=0,histPrev=null,evPrev=null,serieC={ver:-1,m:{}};
 function serieDe(m){
   if(serieC.ver!==histVer)serieC={ver:histVer,m:{}};
   var o=serieC.m[m.id]||(serieC.m[m.id]=datosMovil(m,datos.hist));
@@ -396,7 +705,8 @@ function ptsV(d){return d.v69[0].length?{pts:d.v69[0],t:"6,9 kV"}:{pts:(d.medido
 function sparkDe(m){
   var d=serieDe(m),w=ventQ(),v=ptsV(d);
   if(!v.pts.length&&!d.bandas.length)return "";
-  return '<div class="spkw" title="Tensión '+v.t+' (VAB) · últimas 24 h. La zona ámbar es un período sin comunicación."><span>'+v.t+' · 24 h'+(d.bandas.some(function(b){return b.tipo==="sc"&&(b.vigente?w.t1:b.t1)>=w.t0;})?' · <i class="sbk"></i>sin com.':'')+'</span>'+spark([{pts:v.pts,c:1}],d.bandas,w.t0,w.t1,300,30,0.25)+'</div>';
+  // sin rotulo sobre el grafico (ensuciaba la tarjeta): la explicacion queda en el title y la franja ambar en la leyenda general
+  return '<div class="spkw" title="Tensión '+v.t+' (VAB) · últimas 24 h. La franja ámbar es un período sin comunicación.">'+spark([{pts:v.pts,c:1}],d.bandas,w.t0,w.t1,300,30,0.25)+'</div>';
 }
 function notaSinCom(m){
   var u=m.ultCom;
@@ -431,7 +741,7 @@ function tarjeta(m){
   alertasSinAck(m).forEach(function(r){notas+=notaAlerta(m,r);});
   if(perd&&!mantOn()){
     var psa=perdSinAck(m);
-    notas+='<div class="note '+(psa?"err":"")+'">'+(psa?IC_ERR:"")+'<div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(perd.barra?'Barra de 23 kV de la Sala 12 sin tensión (incoming abiertos)':'Alimentador '+esc(perd.q)+' de la Sala 12 sin tensión')+(perd.desde?' · desde '+cuando(perd.desde):'')+'. La móvil no tiene tensión en 23 kV ni en 6,9 kV.'+(psa?' La alarma se reconoce en la Sala 12.':'')+'</span></div>'+(psa?'<button type="button" class="btn sec sm" data-gosala="1">Ver Sala 12</button>':'')+'</div>';
+    notas+='<div class="note '+(psa?"err":"")+'">'+(psa?IC_ERR:"")+'<div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+perdTxt(perd,true)+'. La móvil no tiene tensión en 23 kV ni en 6,9 kV.'+(psa?(perd.stmg?' La alarma se reconoce en la vista STMG.':' La alarma se reconoce en la Sala 12.'):'')+'</span></div>'+(psa?(perd.stmg?'<button type="button" class="btn sec sm" data-gostmg="1">Ver STMG</button>':'<button type="button" class="btn sec sm" data-gosala="1">Ver Sala 12</button>'):'')+'</div>';
   }
   m.reles.forEach(function(r){
     if(r.incoh)notas+='<div class="note warn"><div class="nt"><span>'+esc(etqDe(r))+': '+fmt(r.iMed,1)+' A con el 52 abierto en la última lectura. Revisar el contacto 52a/52b.</span></div></div>';
@@ -495,10 +805,10 @@ function salaSvg(S){
   function bk(x,y,it){return '<rect class="'+bcls(x,it.r)+'" x="'+(x-8)+'" y="'+y+'" width="16" height="16"><title>'+esc(it.q)+' · '+esc((it.est||"sin com.").toLowerCase())+'</title></rect>';}
   S.inc.forEach(function(f,i){
     var x=i?190:45,cer=f.est==="CERRADO",ral=sinAckDe(S,f.r);
-    s+='<text class="ax" x="'+x+'" y="11" font-size="10" text-anchor="middle">Red 23 kV</text>';
-    s+=ln(x,16,x,40,true)+bk(x,40,f);
+    s+='<text class="ax" x="'+x+'" y="11" font-size="10" text-anchor="middle">Desde TP1 '+(i?"J05":"J04")+'</text>';
+    s+=ln(x,16,x,40,!S.feed||S.feed[i]!==false)+bk(x,40,f);   // tramo desde TP1: sin color si se confirma sin tension
     s+='<text class="tg" x="'+(x+12)+'" y="51" font-size="12">'+f.q+'</text><text class="ax'+(ral?" al":"")+'" x="'+(x+12)+'" y="63" font-size="10">'+(f.est?f.est.toLowerCase():"sin com.")+'</text><text class="ax" x="'+(x+12)+'" y="75" font-size="10">'+esc(f.mod)+' · '+(f.iv!=null?fmt(f.iv,0)+" A":"—")+'</text>';
-    s+=ln(x,56,x,110,cer);
+    s+=ln(x,56,x,110,cer&&S.bus!==false);   // aguas abajo del incoming: energizado solo si ademas llega tension desde TP1
   });
   var vtxt=S.bus===false?"0,0 kV":(S.v!=null?fmt(S.v,1)+" kV":"");
   s+='<text class="ax" x="130" y="96" font-size="10" text-anchor="middle">Barra 23 kV'+(vtxt?" · "+vtxt:"")+'</text>';
@@ -524,7 +834,7 @@ function salaCard(S){
     var extra=f&&f.dest&&!/^sin carga$/i.test(f.dest)?" · alimenta "+f.dest:"";
     notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Interruptor '+esc(r.interruptor)+' '+esc((r.est||"").toLowerCase())+'</b><span>desde '+cuando(r.desde)+' (hace '+haceTxt(ahoraMs()-(r.desde?r.desde.getTime():ahoraMs()))+')'+esc(extra)+'</span></div><button type="button" class="btn danger sm" data-ack="'+esc(claveAlarma(S,r))+'">Reconocer</button></div>';
   });
-  if(S.bus===false&&!mantOn())notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Barra de 23 kV sin tensión</b><span>Ambos incoming abiertos.</span></div></div>';
+  if(S.bus===false&&!mantOn())notas+='<div class="note err">'+IC_ERR+'<div class="nt"><b>Barra de 23 kV sin tensión</b><span>'+(S.sinFeed?'Sin alimentación desde la Sala 1 (STMG): revisar la vista STMG.':'Ambos incoming abiertos.')+'</span></div></div>';
   var rows=S.fd.map(function(f){
     var sinC=f.dest===""||/^sin carga$/i.test(f.dest);
     var txt=sinC?(f.est==="CERRADO"?"en espera"+(f.iv!=null?" · "+fmt(f.iv,1)+" A":""):(f.est?"abierto":"sin com.")):(f.en===true?"energizado"+(f.iv!=null?" · "+fmt(f.iv,1)+" A":""):(f.en===false?"sin tensión":"sin datos"));
@@ -580,9 +890,12 @@ function render(){
     if(alPrim){var ax=sinAck(x)?0:1,ay=sinAck(y)?0:1;if(ax!==ay)return ax-ay;}
     return numId(x)-numId(y);
   });
-  pintarGrid(lista);
-  renderKpis();llenarFiltrosEv();renderEventos();renderAlarmas();
-  renderTabs();graficos(true);renderTl();renderDw();
+  if(vista==="stmg"){pintarStmg();renderKpis();}   // el Loop Mina queda oculto: no se recalculan sus tarjetas, registro ni gráficos
+  else{
+    pintarGrid(lista);
+    renderKpis();llenarFiltrosEv();renderEventos();renderAlarmas();
+    renderTabs();graficos(true);renderTl();renderDw();
+  }
   if(!iniciado){iniciado=true;document.body.classList.add("inicio");setTimeout(function(){document.body.classList.remove("inicio");},1300);}
   ajustarKiosk(); // al salir del modo pantalla quita el zoom (con zoom, Chrome 74 desplaza el cursor de los gráficos)
 }
@@ -595,19 +908,26 @@ function renderKpis(){
   el("k69").innerHTML=e69+'<small>/ '+com.length+' comunicadas</small>';
   function dotsDe(key){return ms.map(function(m){if(!m.comunica)return '<i class="'+(m.estado==="pendiente"?"p":"n")+'"></i>';return '<i class="'+(m[key]===true?"":"o")+'"></i>';}).join("");}
   el("d23").innerHTML=dotsDe("e23");el("d69").innerHTML=dotsDe("e69");
-  var items=todosItems(),sin=0;
-  items.forEach(function(m){sin+=alertasSinAck(m).length;});
+  var items=todosItems(),sinLoop=nSinAck(items),sinStmg=nSinAck(stmgItems());
   // Una alarma reconocida deja de contar: con todas reconocidas el contador queda en 0
-  el("kal").innerHTML=sin+'<small>sin reconocer</small>';
-  el("kalbox").className="kpi"+(sin?" bad":"");
+  el("kal").innerHTML=sinLoop+'<small>sin reconocer</small>';
+  el("kalbox").className="kpi"+(sinLoop?" bad":"");
   el("dal").innerHTML=items.map(function(m){if(!m.comunica)return '<i class="'+(m.estado==="pendiente"?"p":"n")+'"></i>';return '<i class="'+(alertasSinAck(m).length?"r":"o")+'"></i>';}).join("");
+  // Pestañas y botón de vista: cada vista muestra sus alarmas, pero la otra avisa con un contador para que ninguna pase inadvertida
+  function badge(id,n){var b=el(id);if(!b)return;b.textContent=n?n:"";b.style.display=n?"":"none";}
+  badge("vtb-loop",sinLoop);badge("vtb-stmg",sinStmg);
+  var otra=vista==="stmg"?sinLoop:sinStmg;
+  el("kvistalb").textContent=(vista==="stmg"?"Ver Loop Mina":"Ver STMG")+(otra?" · "+otra+(otra===1?" alarma":" alarmas"):"");
+  el("kvista").className="btn "+(otra?"danger":"sec");
+  if(vista==="stmg")items=stmgItems();
+  var sin=nSinAck(items);
   el("kbar").className="kbar"+(sin?" al":(mantOn()?" mt":""));
   var resumen=[];
-  items.forEach(function(m){alertasSinAck(m).forEach(function(r){resumen.push(descAlarma(m,r).replace(/ desde .*$/,""));});if(m.id!==SALA_ID&&perdSinAck(m))resumen.push(m.id+" · pérdida de suministro");});
+  items.forEach(function(m){alertasSinAck(m).forEach(function(r){resumen.push(descAlarma(m,r).replace(/ desde .*$/,""));});if(m.id!==SALA_ID&&!m.stmg&&perdSinAck(m))resumen.push(m.id+" · pérdida de suministro");});
   el("kst").textContent=mantOn()?"Mantenimiento · alarmas desactivadas · quedan "+mantResta():(sin?(sin===1?"1 alarma":sin+" alarmas")+" · "+resumen.slice(0,3).join(" · ")+(resumen.length>3?" · y "+(resumen.length-3)+" más":""):"Sin alarmas pendientes");
   el("kack").style.display=sin?"":"none";
   var ku=datos.estado&&fechaDe(datos.estado.ultima);el("kul").textContent=ku?"Última lectura "+hhmmss(ku):"";
-  var nc=el("navcnt");if(nc){nc.style.display=sin?"":"none";nc.textContent=sin;}
+  var nc=el("navcnt");if(nc){nc.style.display=sinLoop?"":"none";nc.textContent=sinLoop;}
   renderMant();
 }
 function renderMant(){
@@ -633,12 +953,7 @@ function ponerHtml(box,html){   // reescribe solo si cambio (conserva el desplaz
   var top0=box.scrollTop;htmlDe[box.id]=html;box.innerHTML=html;box.scrollTop=top0;
 }
 function ordenEventos(){return datos.eventos.slice().sort(function(a,b){return a.fecha_hora<b.fecha_hora?-1:(a.fecha_hora>b.fecha_hora?1:0);});}
-function normalDe(movil,int_){
-  var m=null,i;for(i=0;i<datos.moviles.length;i++){if(datos.moviles[i].id===movil)m=datos.moviles[i];}
-  if(!m&&datos.sala&&movil===SALA_ID)m=datos.sala;
-  var r=m&&m.reles.filter(function(x){return x.interruptor===int_;})[0];
-  return r?r.normal:"CERRADO";
-}
+function normalDe(movil,int_){var r=releDe((datos.byId||{})[movil],int_);return r?r.normal:"CERRADO";}   // SEM, Sala 12 y estaciones del STMG
 function reconocimientoDe(movil,int_,ini){
   var t0=fechaDe(ini),mejor=null,dmin=121000,k,pre=movil+"|"+int_+"|";
   if(!t0)return null;
@@ -673,17 +988,29 @@ function llenarFiltrosEv(){
 function renderEventos(){
   var fm=el("fMov").value,fa=el("fAcc").value;
   var ev=datos.eventos.filter(function(e){return (!fm||e.movil===fm)&&(!fa||e.a===fa);}).sort(function(a,b){return a.fecha_hora<b.fecha_hora?1:-1;}).slice(0,300);
-  var box=el("eventos"),durs={},sig={},ahoraMsv=ahoraMs();
-  ordenEventos().forEach(function(e){var k=e.movil+"|"+e.interruptor;if(sig[k])durs[sig[k].fecha_hora+"|"+k]=e.fecha_hora;sig[k]=e;});
-  function durDe(e){ // solo importa cuanto tiempo estuvo el interruptor fuera de su posicion normal (apertura -> cierre)
-    if(e.a===normalDe(e.movil,e.interruptor))return "—";
-    var k=e.movil+"|"+e.interruptor,d0=fechaDe(e.fecha_hora),fin=durs[e.fecha_hora+"|"+k];if(!d0)return "—";if(fin){var d1=fechaDe(fin);return d1?durTxt(d1.getTime()-d0.getTime()):"—";}return durTxt(ahoraMsv-d0.getTime())+" (en curso)";}
+  var box=el("eventos"),fin=finesManiobras(datos.eventos);
+  function durDe(e){return durFuera(e,normalDe(e.movil,e.interruptor),fin);}   // tiempo fuera de su posicion normal (apertura -> cierre)
   var rows=ev.map(function(e){var d=fechaDe(e.fecha_hora);return '<tr><td class="mono num">'+(d?fh(d):esc(e.fecha_hora))+'</td><td>'+esc(e.movil)+'</td><td>'+esc(datos.etq[e.movil+"|"+e.interruptor]||e.interruptor)+'</td><td>'+cambioTxt(e.de,e.a)+'</td><td class="num">'+durDe(e)+'</td></tr>';}).join("");
   ponerHtml(box,'<table><thead><tr><th>Fecha y hora</th><th>Móvil / Sala</th><th>Interruptor</th><th>Cambio</th><th>Tiempo fuera de servicio</th></tr></thead><tbody>'+(rows||'<tr class="empty"><td colspan="5">Sin maniobras registradas. Cada apertura o cierre de un interruptor aparecerá aquí con su hora.</td></tr>')+'</tbody></table>');
-  var ce=(datos.estado&&num(datos.estado.cada_estados))||15;
+  var ce=cadaEstado();
   if(regTab==="man")el("evsub").textContent="Cada apertura muestra cuánto tiempo quedó el interruptor fuera de servicio, hasta su cierre (hasta 7 días). Consulta cada "+ce+" s.";
   el("nman").textContent=datos.eventos.length||"";
 }
+/* Fin de cada maniobra (la siguiente del mismo interruptor), para los dos registros: clave "fecha|movil|interruptor" */
+function finesManiobras(lista){
+  var fin={},sig={};
+  lista.slice().sort(function(a,b){return a.fecha_hora<b.fecha_hora?-1:(a.fecha_hora>b.fecha_hora?1:0);}).forEach(function(e){var k=e.movil+"|"+e.interruptor;if(sig[k])fin[sig[k].fecha_hora+"|"+k]=e.fecha_hora;sig[k]=e;});
+  return fin;
+}
+/* Tiempo fuera de la posicion normal: de la maniobra que lo saca hasta la siguiente (o "en curso") */
+function durFuera(e,normal,fin){
+  if(!normal||e.a===normal)return "—";
+  var d0=fechaDe(e.fecha_hora),f=fin[e.fecha_hora+"|"+e.movil+"|"+e.interruptor];if(!d0)return "—";
+  if(f){var d1=fechaDe(f);return d1?durTxt(d1.getTime()-d0.getTime()):"—";}
+  return durTxt(ahoraMs()-d0.getTime())+" (en curso)";
+}
+var CADA_EST_DEF=30;   // s: consulta de estados del lector por defecto (desde la v7.2)
+function cadaEstado(){return (datos.estado&&num(datos.estado.cada_estados))||CADA_EST_DEF;}
 function cambioTxt(de,a){return '<span class="chg"><i class="sq'+(a==="CERRADO"?" c":"")+'"></i>'+esc(String(de||"").toLowerCase())+' → '+esc(String(a||"").toLowerCase())+'</span>';}
 var regTab="man";
 function setReg(k){
@@ -1150,7 +1477,12 @@ function cargar(fin){
     fallosSeg=0;caida=false;
     datos.bd=parseCsv(res.bd);
     if(res.hist!==histPrev){histPrev=res.hist;datos.hist=parseCsv(res.hist);histVer++;}   // el historial se analiza solo cuando cambia
-    datos.estados=parseCsv(res.estados||"");datos.eventos=parseCsv(res.eventos||"");cargarAcks(res.acks);
+    datos.estados=parseCsv(res.estados||"");cargarAcks(res.acks);
+    // Pantallas separadas: el Loop Mina no ve eventos del STMG y la vista STMG tiene su propio registro
+    if(res.eventos!==evPrev){   // las maniobras se analizan y separan por vista solo cuando cambian
+      evPrev=res.eventos;datos.eventos=[];datos.eventosStmg=[];
+      parseCsv(res.eventos||"").forEach(function(e){(esEvStmg(e)?datos.eventosStmg:datos.eventos).push(e);});
+    }
     try{datos.estado=res.estado?JSON.parse(res.estado):null;}catch(e){datos.estado=null;}
     construir();render();
     if(ahoraMs()>avisoHasta)b.style.display="none";
@@ -1270,7 +1602,7 @@ function renderDw(){
   h+='<div class="dwt">'+(m.activa?(m.sinCom&&!m.perdida?tag("dash","Sin comunicación"):'<span>23 kV '+chip(m.e23)+'</span><span>6,9 kV '+chip(m.e69)+'</span>'):tag("dash",m.estado==="pendiente"?"Pendiente de integrar":"Sin comunicación"))+
     (alertasSinAck(m).length?tag("red",alertasSinAck(m).length+" alarma(s) sin reconocer"):"")+'</div>';
   alertasSinAck(m).forEach(function(r){h+=notaAlerta(m,r);});
-  if(m.perdida&&!mantOn())h+='<div class="note'+(perdSinAck(m)?" err":"")+'"><div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+(m.perdida.barra?'Barra de 23 kV de la Sala 12 sin tensión':'Alimentador '+esc(m.perdida.q)+' de la Sala 12 sin tensión')+(m.perdida.desde?' · desde '+cuando(m.perdida.desde):'')+'</span></div></div>';
+  if(m.perdida&&!mantOn())h+='<div class="note'+(perdSinAck(m)?" err":"")+'"><div class="nt"><b>Pérdida de suministro 23 kV</b><span>'+perdTxt(m.perdida,false)+'</span></div></div>';
   if(m.sinCom)h+=notaSinCom(m);
   if(m.activa){
     var d=serieDe(m);
@@ -1315,9 +1647,14 @@ document.addEventListener("keydown",function(e){
   else if(k==="p"||k==="P")setKiosk(!kioskOn);
   else if(k==="t"||k==="T")el("tema").onclick();
 });
+el("stmg").addEventListener("click",function(e){   // «Reconocer» de las alarmas del STMG (siempre pide confirmación)
+  var ak=e.target.closest?e.target.closest("[data-ack]"):null;
+  if(ak)reconocer(ak.getAttribute("data-ack"));
+});
 el("grid").addEventListener("click",function(e){
   var t=e.target,fl=t.closest?t.closest("[data-flip]"):null,ak=t.closest?t.closest("[data-ack]"):null,gf=t.closest?t.closest("[data-graf]"):null;
   if(t.closest&&t.closest("[data-gosala]")){irSala();return;}
+  if(t.closest&&t.closest("[data-gostmg]")){setVista("stmg");window.scrollTo(0,0);return;}
   if(ak){reconocer(ak.getAttribute("data-ack"));return;}
   if(gf){verGraficos(gf.getAttribute("data-graf"));return;}
   if(fl){var id=fl.getAttribute("data-flip");volt[id]=!volt[id];render();return;}
@@ -1360,6 +1697,8 @@ el("legalbtn").onclick=function(){var t=el("legaltxt"),ab=t.hasAttribute("hidden
   }
   window.addEventListener("scroll",function(){if(pend)return;pend=true;if(window.requestAnimationFrame)window.requestAnimationFrame(marcar);else setTimeout(marcar,50);},{passive:true});
 })();
+el("vtabs").addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-vista]"):null;if(b&&!kioskOn){setVista(b.getAttribute("data-vista"));window.scrollTo(0,0);}});
+setVista(vista);
 setTema(temaActual());valoresRango();
 if(location.hash==="#pantalla")setKiosk(true);   // el enlace http://localhost:8080/#pantalla abre directo el modo pantalla
 cargar();setInterval(cargar,REFRESCO_MS);

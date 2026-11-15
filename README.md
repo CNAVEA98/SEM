@@ -1,6 +1,6 @@
 # SIRO Móviles
 
-Dashboard de supervisión de las subestaciones móviles SEM 1 a SEM 7 y de la Sala 12 (23 kV) de Minera Los Pelambres, operado por Bbosch S.A.
+Dashboard de supervisión de las subestaciones móviles SEM 1 a SEM 7, de la Sala 12 (23 kV) y del STMG (Sala 1, TP2, TP1 y Estación Motriz) de Minera Los Pelambres, operado por Bbosch S.A.
 
 Un programa en PowerShell lee los relés de protección (GE 845/850, T60/F35, L90, 745 y 750/760) por Modbus TCP, **solo lectura**, y publica el dashboard en `http://localhost:8080`, accesible solo desde el equipo que lo ejecuta.
 
@@ -30,18 +30,19 @@ SEM/
 │   ├── Ajustes_Reles/              Archivos de ajuste de cada móvil (SEM 1 a 7)
 │   ├── Manuales_Comunicacion/      Manuales Modbus de los relés (+ texto/ para buscar)
 │   ├── Planillas/                  Levantamientos de equipos, TT/PP, TT/CC y entradas de contacto
+│   │                               (la planilla de IP de los relés es solo local, no se sube)
 │   ├── Comercial/                  Cotización
 │   └── Recursos/                   Ícono del programa
 ├── 03_Demo/
 │   ├── demo.html                   Dashboard con datos simulados (generado, autocontenido)
 │   ├── demo_reporte.html           Reporte con datos simulados (generado, autocontenido)
 │   ├── armar_demo.py               Genera las dos demos desde 01_Programa/web
-│   ├── demo_data.js · demo_sala12.js   Datos y simulador de la Sala 12 (fuentes de la demo)
-│   └── Reporte_SIRO_SEMS_ejemplo.pdf
+│   ├── demo_data.js · demo_sala12.js · demo_stmg.js   Datos simulados (fuentes de la demo)
+│   └── Reporte_SIRO_SEMS_ejemplo*.pdf   Reporte de ejemplo, con y sin anexo de tendencias
 └── 90_Archivo/                     Fuera de desarrollo (ver 90_Archivo/LEEME.md)
     ├── Azure/                      Versión en la nube y Power Automate (en pausa)
     ├── Prototipos/                 App iOS (Expo), solo especificación
-    └── Otros_proyectos/            Lecturas instantáneas para PowerFactory
+    └── Reportes_anteriores/        Reportes de la sala con el formato antiguo (solo local)
 ```
 
 ## Uso

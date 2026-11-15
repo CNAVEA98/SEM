@@ -728,8 +728,8 @@ body.kbd .gopts>summary:focus{box-shadow:0 0 0 2px var(--focus)}
 body.ro [data-ack],body.ro #kack,body.ro #refreshH,body.ro #krefresh{display:none!important}
 
 /* ---------- Foco: respaldo para Chrome/Edge anteriores a la version 86 (sin :focus-visible) ---------- */
-.btn:focus,.hbtn:focus,.tab:focus,.selb:focus,.foot-btn:focus,select:focus,.inp:focus,.tablewrap:focus,.snav a:focus,.chk input:focus{outline:2px solid var(--focus);outline-offset:2px}
-.btn:focus:not(:focus-visible),.hbtn:focus:not(:focus-visible),.tab:focus:not(:focus-visible),.selb:focus:not(:focus-visible),.snav a:focus:not(:focus-visible),.tablewrap:focus:not(:focus-visible){outline:none}
+.btn:focus,.hbtn:focus,.tab:focus,.vtabs .vt:focus,.selb:focus,.foot-btn:focus,select:focus,.inp:focus,.tablewrap:focus,.snav a:focus,.chk input:focus{outline:2px solid var(--focus);outline-offset:2px}
+.btn:focus:not(:focus-visible),.hbtn:focus:not(:focus-visible),.tab:focus:not(:focus-visible),.vtabs .vt:focus:not(:focus-visible),.selb:focus:not(:focus-visible),.snav a:focus:not(:focus-visible),.tablewrap:focus:not(:focus-visible){outline:none}
 select:focus,.inp:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px rgba(24,97,112,.18)}
 
 /* ---------- Impresion y movimiento reducido ---------- */
@@ -738,3 +738,47 @@ select:focus,.inp:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .se:hover,.kpi:hover{transform:none}
 }
+
+/* ====================== Vistas: Loop Mina / STMG (web 9.4) ====================== */
+.vtabs{display:flex;border-bottom:1px solid var(--border);margin-top:14px}
+.vtabs .vt{font:inherit;font-size:15px;font-weight:600;color:var(--text2);background:none;border:0;border-bottom:3px solid transparent;padding:10px 18px 9px;margin:0 6px -1px 0;cursor:pointer;transition:color .2s var(--ease),border-color .2s var(--ease)}
+.vtabs .vt:hover{color:var(--text)}
+.vtabs .vt.on{color:var(--brand);border-bottom-color:var(--brand)}
+.vtabs .vt:focus{outline-offset:-2px}
+.stmgv{display:none}
+body.v-stmg .stmgv{display:block}
+body.v-stmg .loop,body.v-stmg .snav{display:none!important}
+body.kiosk .vtabs{display:none}
+/* pendiente de integrar en los diagramas: gris punteado (la forma lo distingue, no un color nuevo) */
+.uv .ub.p{fill:transparent;stroke:var(--pd);stroke-dasharray:1.5 2.5}
+.uv .ul.p{stroke:var(--pd);stroke-dasharray:2 4}
+.se.stmgc{cursor:default;padding:12px 16px}
+.se.stmgc:hover{transform:none;box-shadow:var(--shadow)}
+.se.stmgc .sn{font-size:12px;color:var(--text3);margin:6px 0 0}
+/* STMG: unilineal interconectado */
+.se.stmgc .uv{padding:4px 0}
+.uv .tg.st{font-weight:700;fill:var(--text)}
+.uv .tg.on{fill:var(--on-tx)}
+.uv .srs .tg{font-weight:600}
+/* modo pantalla: la seccion STMG solo se ve con su vista (antes «body.kiosk .sec» la mostraba bajo las tarjetas) */
+body.kiosk:not(.v-stmg) .stmgv{display:none!important}
+body.kiosk.v-stmg .stmgv{display:flex}
+body.kiosk.v-stmg .stmgv>.legend{display:flex;flex:0 0 auto;margin:0 0 10px!important;font-size:13.5px;color:var(--text2)}
+body.kiosk #stmg{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+/* el diagrama (#stmgd) hereda el alto disponible: el unilineal completo se ajusta a la pantalla (el registro #stmgr no se muestra) */
+body.kiosk #stmgd{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body.kiosk #stmgr{display:none}
+body.kiosk .se.stmgc{flex:1 1 auto;min-height:0;padding:10px 16px}
+body.kiosk .se.stmgc .sn{display:none}
+body.kiosk .kbar .kul+#kvista{margin-left:20px}
+body.kiosk .kbar #kvista+.krf{margin-left:8px}
+.stmgreg{margin-top:28px}
+/* Alarmas del STMG (web 9.5): interruptor con alarma sin reconocer = borde rojo y estado en rojo; notas sobre el unilineal;
+   contador en la pestaña de cada vista para que una alarma de la otra vista no pase inadvertida */
+.uv .ub.al{stroke:var(--err);stroke-width:3.5}
+b.ale{color:var(--err);font-weight:600}
+.se.stmgc.al:hover{box-shadow:0 0 0 2px var(--err),var(--shadow)}
+.stmgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));grid-gap:8px;margin:0 0 12px}
+.stmgal .note .btn{align-self:center}
+.vtabs .vtb{display:inline-block;min-width:20px;height:20px;line-height:20px;margin-left:8px;padding:0 6px;border-radius:10px;background:var(--err);color:#fff;font-size:12px;font-weight:600;text-align:center;vertical-align:1px}
+body.kiosk .stmgal{flex:none;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:8px}

@@ -8,7 +8,8 @@ la demo no puede enlazar a 01_Programa/web.
 
 Uso (desde cualquier carpeta):  python3 03_Demo/armar_demo.py
 Ejecutarlo despues de cada cambio en web/index.html, styles.css, app.js o el reporte.
-Fuentes propias de la demo: demo_data.js (lecturas de ejemplo) y demo_sala12.js (simulador).
+Fuentes propias de la demo: demo_data.js (lecturas de ejemplo), demo_sala12.js (simulador de la Sala 12)
+y demo_stmg.js (estaciones del STMG con estados de ejemplo).
 """
 import os
 import re
@@ -65,6 +66,6 @@ def armar(origen, destino, nuevo_titulo, estilos, scripts_web, scripts_demo):
 
 
 armar("index.html", "demo.html", "Subestaciones Móviles · Demostración",
-      ["styles.css"], ["app.js"], ["demo_data.js", "demo_sala12.js"])
+      ["styles.css"], ["app.js"], ["demo_data.js", "demo_sala12.js", "demo_stmg.js"])
 armar("reporte.html", "demo_reporte.html", "Reporte SIRO SEMS (demostración)",
       ["reporte.css"], ["reporte_img.js", "reporte.js"], ["demo_data.js"])

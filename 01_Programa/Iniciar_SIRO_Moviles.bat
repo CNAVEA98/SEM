@@ -18,7 +18,7 @@ for %%F in (sistema\SIRO_Moviles.ps1 config\BD_Moviles.csv config\Mapas_Modelos.
   )
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "sistema\SIRO_Moviles.ps1" -Cada 15 -CadaEstados 10
+powershell -NoProfile -ExecutionPolicy Bypass -File "sistema\SIRO_Moviles.ps1" -Cada 15 -CadaEstados 30
 echo.
 echo El programa se detuvo.
 pause
