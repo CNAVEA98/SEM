@@ -22,3 +22,7 @@ node_modules/
 
 # Reportes generados con datos reales de la sala: solo local
 90_Archivo/Reportes_anteriores/
+
+# Ajustes descargados de los reles (.CID, .urs, .760, PDF) y evidencia de terreno: traen IP reales.
+# Solo local; respaldo en la sala (regla 8 de CLAUDE.md)
+02_Documentacion/Ajustes_Reles/

@@ -27,7 +27,7 @@ SEM/
 │   ├── Guia_Tecnica_SIRO_Moviles.md   Arquitectura, BD, mapas, API y operación
 │   ├── CAMBIOS.md                  Registro de versiones
 │   ├── Pendientes_Internos.md      Puntos por confirmar en terreno
-│   ├── Ajustes_Reles/              Archivos de ajuste de cada móvil (SEM 1 a 7)
+│   ├── Ajustes_Reles/              Ajustes de los relés (solo local: traen IP reales)
 │   ├── Manuales_Comunicacion/      Manuales Modbus de los relés (+ texto/ para buscar)
 │   ├── Planillas/                  Levantamientos de equipos, TT/PP, TT/CC y entradas de contacto
 │   │                               (la planilla de IP de los relés es solo local, no se sube)
