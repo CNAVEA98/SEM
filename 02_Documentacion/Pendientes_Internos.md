@@ -65,7 +65,8 @@ Puntos que requieren datos de terreno o confirmación antes de darse por cerrado
 - TP1 opera hoy con J08 (respaldo) y seguirá así un tiempo: mover el selector abre el interruptor pero no cierra el otro, así que el traspaso a J09 requiere una maniobra con corte. Se mantiene la posición normal J09 (NC) / J08 (NA): en la vista STMG figura en respaldo y el registro cuenta ese tiempo. Revisar cuando vuelva a J09. El 850 de TP1 J09 mostraba el LED «Trip» encendido en la foto: revisar si hubo un disparo de J09 que motivó el respaldo.
 - TP2 J14: en el archivo del relé el breaker se llama «J12» (nombre copiado); las entradas son las de J14.
 - Los L90 de TP2, TP1 y EM son firmware 7.90 (confirmado en los `.urs`): mapa `UR79`.
-- Alarmas del STMG implementadas en la web 9.6 (ruta y acopladores). Revisar en operación si la lista `STMG_ALARMA` es la adecuada.
+- Lector 7.4 (cambios con el sistema apagado): validar en la sala que al iniciar se crea `datos\inicios_lector.csv` con la fila `INICIO` y que un interruptor maniobrado con el sistema apagado queda como `CAMBIO_AL_INICIAR` y aparece «hora aprox.» en la web.
+- Alarmas del STMG: desde la web 10.0 alarman todos sus interruptores. Revisar en operación que la posición normal de cada uno en la BD sea la correcta (si no, alarmará en reposo) y probar el sonido en el PC de la sala (parlantes y volumen).
 
 ## Referencia: programa Demandas Instantáneas (15-11-2026)
 

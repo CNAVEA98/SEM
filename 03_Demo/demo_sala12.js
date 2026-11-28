@@ -103,7 +103,7 @@ D.get = function (url, cb) {
 D.post = function (url, cuerpo, cb) {
   if (url === "/api/leer") { setTimeout(function () { ultima = fs(new Date()); cb(200, '{"ok":true}'); }, 900); return; }
   var m = {}; cuerpo.split("&").forEach(function (kv) { var a = kv.split("="); m[a[0]] = decodeURIComponent(a[1] || ""); });
-  if (m.movil) acks.push([fs(new Date()), "Sala 12", m.interruptor, m.desde, m.operador].join(";"));
+  if (m.movil) acks.push([fs(new Date()), m.movil, m.interruptor, m.desde, m.operador].join(";"));
   setTimeout(function () { cb(200, '{"ok":true}'); }, 50);
 };
 

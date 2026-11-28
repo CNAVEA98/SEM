@@ -55,7 +55,7 @@ param(
     [string]$Movil       = ""
 )
 
-$Version    = "7.3"
+$Version    = "7.4"
 
 # ---------------------------------------------------------------- rutas
 $Dir        = $PSScriptRoot                   # carpeta del programa (config, web, datos)
@@ -69,6 +69,7 @@ $RutaCsv    = Join-Path $DirDatos $Csv         # archivo historico sin mes (solo
 $BaseCsv    = [System.IO.Path]::GetFileNameWithoutExtension($Csv)
 $RutaEv     = Join-Path $DirDatos "eventos_moviles.csv"
 $RutaAck    = Join-Path $DirDatos "reconocimientos_moviles.csv"
+$RutaIni    = Join-Path $DirDatos "inicios_lector.csv"   # inicios del lector y cambios detectados al iniciar (v7.4)
 function Ruta-Csv-Mes([datetime]$f) { return (Join-Path $DirDatos ("{0}_{1}.csv" -f $BaseCsv, $f.ToString("yyyy-MM"))) }
 if (-not (Test-Path $DirDatos)) { [void](New-Item -ItemType Directory -Path $DirDatos) }
 
@@ -361,6 +362,12 @@ $script:Acks = @{}           # "movil|interruptor|desde" -> alarma ya reconocida
 $script:Pend = @{}           # "movil|interruptor" -> cambio observado aun sin confirmar (estado, veces, primera hora)
 $script:SinComDesde = @{}    # "movil|interruptor" -> hora en que se perdio la comunicacion
 $script:Confirma = @{}       # "movil|interruptor" -> hora hasta la cual no se aceptan cambios (recuperacion de comunicacion)
+# v7.4: el sistema se apaga entre turnos (7x7). Un interruptor que cambio mientras estaba apagado se registra con la hora
+# en que el lector lo vuelve a ver, no con la hora real. Esos cambios se anotan en inicios_lector.csv (CAMBIO_AL_INICIAR)
+# junto con cada inicio (INICIO, con la ultima lectura anterior) para que la web los marque como hora aproximada.
+$script:ColIni = "fecha_hora;tipo;movil;interruptor;detalle"
+$script:AlIniciar = @{}      # "movil|interruptor" -> su primer estado en esta ejecucion difiere del ultimo evento registrado
+$script:SinDatosDesde = ""   # ultima lectura completa anterior a este inicio
 
 if (-not $Diagnostico -and (Test-Path $RutaEv)) {
     foreach ($l in @(Get-Content -Path $RutaEv -Encoding UTF8 | Select-Object -Skip 1)) {
@@ -410,12 +417,14 @@ function Actualizar-Estado($movil, $int, $nuevo, $ahora) {
         } elseif ($ev) {
             # Al iniciar, el ultimo estado registrado es el de partida: si ahora es distinto, debe confirmarse como cualquier cambio
             $script:Estados[$k] = @{ estado = $ev.a; desde = $ev.t; cambio = $true }
+            $script:AlIniciar[$k] = $true   # el cambio ocurrio con el lector detenido: su hora real es desconocida
         } else {
             $script:Estados[$k] = @{ estado = $nuevo; desde = $ts; cambio = $false }   # desde = primera observacion
         }
     }
     if ($script:Estados[$k].estado -eq $nuevo) {
         $script:Pend.Remove($k)
+        $script:AlIniciar.Remove($k)
     } else {
         $p = $script:Pend[$k]
         if (-not $p -or $p.estado -ne $nuevo) { $p = @{ estado = $nuevo; n = 0; t = $ts }; $script:Pend[$k] = $p }
@@ -424,6 +433,10 @@ function Actualizar-Estado($movil, $int, $nuevo, $ahora) {
         if ($p.n -ge $ConfirmaLecturas -and -not $espera) {
             $hora = $ahora; try { $hora = [datetime]::ParseExact($p.t, "yyyy-MM-dd HH:mm:ss", $Inv) } catch {}
             Registrar-Evento $movil $int $script:Estados[$k].estado $nuevo $hora
+            if ($script:AlIniciar.ContainsKey($k)) {
+                [void](Agregar-Linea $RutaIni $script:ColIni ("{0};CAMBIO_AL_INICIAR;{1};{2};{3}" -f $hora.ToString("yyyy-MM-dd HH:mm:ss"), $movil, $int, $script:SinDatosDesde))
+                $script:AlIniciar.Remove($k)
+            }
             $script:Estados[$k] = @{ estado = $nuevo; desde = $p.t; cambio = $true }
             $script:Pend.Remove($k)
         }
@@ -844,6 +857,9 @@ function Atender($ctx) {
             "/api/eventos" {
                 Responder $ctx 200 "text/plain; charset=utf-8" ((@($script:ColEv) + (Lineas-Recientes $RutaEv 7 300)) -join "`n")
             }
+            "/api/inicios" {
+                Responder $ctx 200 "text/plain; charset=utf-8" ((@($script:ColIni) + (Lineas-Recientes $RutaIni 30 500)) -join "`n")
+            }
             "/api/reconocimientos" {
                 Responder $ctx 200 "text/plain; charset=utf-8" ((@($script:ColAck) + (Lineas-Recientes $RutaAck 3650 5000)) -join "`n")
             }
@@ -852,7 +868,8 @@ function Atender($ctx) {
                 if ($script:UltimaLectura) { $u = $script:UltimaLectura.ToString("yyyy-MM-dd HH:mm:ss") }
                 if ($script:Proxima) { $p = $script:Proxima.ToString("yyyy-MM-dd HH:mm:ss") }
                 $h = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-                Responder $ctx 200 "application/json; charset=utf-8" ('{{"ultima":"{0}","proxima":"{1}","cada":{2},"cada_estados":{3},"ahora":"{4}","version":"{5}","leyendo":{6}}}' -f $u, $p, (Num $Cada), $CadaEstados, $h, $Version, $(if ($script:Leyendo) { "true" } else { "false" }))
+                $ini = ""; if ($script:Inicio) { $ini = $script:Inicio.ToString("yyyy-MM-dd HH:mm:ss") }
+                Responder $ctx 200 "application/json; charset=utf-8" ('{{"ultima":"{0}","proxima":"{1}","cada":{2},"cada_estados":{3},"ahora":"{4}","version":"{5}","leyendo":{6},"inicio":"{7}"}}' -f $u, $p, (Num $Cada), $CadaEstados, $h, $Version, $(if ($script:Leyendo) { "true" } else { "false" }), $ini)
             }
             default { Servir-Estatico $ctx $ruta }
         }
@@ -882,6 +899,14 @@ catch {
     Write-Host "Puede que otro programa lo use. Pruebe con: -PuertoWeb 8090"
     exit 1
 }
+
+# Registro del inicio (v7.4): hora de inicio y ultima lectura completa anterior (el sistema se apaga entre turnos)
+$script:Inicio = Get-Date
+foreach ($r in @((Ruta-Csv-Mes $script:Inicio), (Ruta-Csv-Mes $script:Inicio.AddMonths(-1)), $RutaCsv)) {
+    if ($script:SinDatosDesde -or -not (Test-Path $r)) { continue }
+    try { $u = @(Get-Content -Path $r -Encoding UTF8 -Tail 1); if ($u.Count -and $u[0].Length -ge 19 -and $u[0] -match "^\d{4}-") { $script:SinDatosDesde = $u[0].Substring(0, 19) } } catch {}
+}
+[void](Agregar-Linea $RutaIni $script:ColIni ("{0};INICIO;;;{1}" -f $script:Inicio.ToString("yyyy-MM-dd HH:mm:ss"), $script:SinDatosDesde))
 
 Write-Host "==============================================================="
 Write-Host "  SIRO MOVILES  -  Subestaciones moviles  (v$Version)"

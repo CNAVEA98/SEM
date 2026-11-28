@@ -57,7 +57,9 @@ function getDemo(url,cb){
   else if(p==="/api/estados")body=demoEstados(h);
   else if(p==="/api/eventos")body=eventos(h.dl);
   else if(p==="/api/reconocimientos")body=acks(h.dl);
-  else if(p==="/api/estado")body='{"ultima":"'+h.ultima+'","proxima":"'+ahoraSeg(new Date(new Date().getTime()+13*60000))+'","cada":15,"cada_estados":30,"ahora":"'+ahoraSeg(new Date())+'"}';
+  // lector 7.4: inicio de turno (el sistema se apaga entre turnos 7x7) y un cambio detectado al iniciar (hora aproximada)
+  else if(p==="/api/inicios")body="fecha_hora;tipo;movil;interruptor;detalle\n"+mover("2026-10-04 10:40:30",h.dl)+";INICIO;;;"+mover("2026-09-27 19:05:00",h.dl)+"\n"+mover("2026-10-04 10:41:50",h.dl)+";CAMBIO_AL_INICIAR;SEM 3;52-03;"+mover("2026-09-27 19:05:00",h.dl);
+  else if(p==="/api/estado")body='{"ultima":"'+h.ultima+'","proxima":"'+ahoraSeg(new Date(new Date().getTime()+13*60000))+'","cada":15,"cada_estados":30,"ahora":"'+ahoraSeg(new Date())+'","inicio":"'+mover("2026-10-04 10:40:30",h.dl)+'"}';
   setTimeout(function(){cb(null,body);},15);
 }
 

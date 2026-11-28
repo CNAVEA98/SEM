@@ -58,6 +58,8 @@ function parseFh(t) {
   return isNaN(d.getTime()) ? null : d;
 }
 function prom(a) { var t = 0, i; for (i = 0; i < a.length; i++) t += a[i]; return t / a.length; }
+/* Igual que en app.js: un 0 kV de un rele con comunicacion intermitente no baja la tension de la barra si los demas miden tension */
+function promBarra(a) { var mx = Math.max.apply(null, a), b = a.filter(function (v) { return v >= mx * 0.5; }); return prom(b.length ? b : a); }
 function durTxt(ms) {
   var s = Math.max(0, Math.round(ms / 1000));
   if (s < 90) return s + " s";
@@ -110,7 +112,7 @@ function serieDe(m, filas) {
       if (h.interruptor === "52-00") { var k = num(h.s_kva); if (k != null) kva.push({t: t, v: k}); }
     });
     if (mal) com.mal++;
-    if (bus.length) { var vb = prom(bus); s69.push({t: t, v: vb}); if (m.tapKv && q0 && q0.estado_52 === "CERRADO") s23d.push({t: t, v: vb * m.tapKv / 6.9}); }
+    if (bus.length) { var vb = promBarra(bus); s69.push({t: t, v: vb}); if (m.tapKv && q0 && q0.estado_52 === "CERRADO") s23d.push({t: t, v: vb * m.tapKv / 6.9}); }
   });
   var calc = !s23.length && s23d.length;
   var ult = {}; tss.forEach(function (ts) { porTs[ts].forEach(function (h) { ult[h.interruptor] = h; }); });

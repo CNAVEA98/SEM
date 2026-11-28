@@ -782,3 +782,25 @@ b.ale{color:var(--err);font-weight:600}
 .stmgal .note .btn{align-self:center}
 .vtabs .vtb{display:inline-block;min-width:20px;height:20px;line-height:20px;margin-left:8px;padding:0 6px;border-radius:10px;background:var(--err);color:#fff;font-size:12px;font-weight:600;text-align:center;vertical-align:1px}
 body.kiosk .stmgal{flex:none;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:8px}
+/* Web v10.0: alarma del STMG con marco rojo, aviso de la otra vista y sonido de alarma */
+.uv .uh{fill:none;stroke:var(--err);stroke-width:2.5;animation:uhb 1s steps(2,start) infinite}
+@keyframes uhb{to{stroke-opacity:.25}}
+.notif.otraal{align-items:center}
+.notif.otraal>div{flex:1 1 auto;min-width:0}
+.notif.otraal .btn{flex:0 0 auto;margin-left:16px}
+.hbtn.al{background:var(--err);color:#fff;border-color:transparent;animation:hbl 1s steps(2,start) infinite}
+.hbtn.al:hover{background:#b31b22;color:#fff}
+@keyframes hbl{to{background:#a2191f}}
+.hbtn.off{border-color:var(--nc);color:var(--text2);border-style:dashed}
+body.kiosk .kbar .kul+#kson{margin-left:20px}
+body.kiosk .kbar #kson+#kvista{margin-left:8px}
+body.kiosk .kbar .btn.kson.off{border-style:dashed;border-color:#f1c21b}
+@media (prefers-reduced-motion:reduce){.uv .uh,.hbtn.al{animation:none}}
+body.kiosk .stmgal{max-height:24vh;overflow-y:auto}   /* con muchas alarmas el unilineal sigue visible */
+/* Web v10.1: tramo sin tension en los graficos de tension (gris: «sin tension» se distingue por la forma, no por un color nuevo) */
+.cbox .stb{fill:var(--text3);fill-opacity:.14}
+.cbox text.stt{fill:var(--text2);font-size:11px;font-weight:600}
+.cleg i.sqv{width:12px;height:10px;background:var(--text3);opacity:.3;border-radius:2px}
+svg.spk .sv{fill:var(--text3);fill-opacity:.22}
+/* Web v10.2: cambio detectado al iniciar el lector (hora aproximada): etiqueta neutra con borde discontinuo */
+.tag.aprox{background:transparent;border:1px dashed var(--border-strong);color:var(--text2);margin-left:6px;cursor:help}
